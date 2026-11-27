@@ -5,15 +5,22 @@ import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
+import { ApiIntegrationsModule } from './api-integrations/api-integrations.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     UsersModule,
+    User m
     AuthModule,
+    ApiIntegrationsModule,
+    
   ],
   controllers: [AppController],
   providers: [AppService],
+
 })
 export class AppModule {}
+
+
