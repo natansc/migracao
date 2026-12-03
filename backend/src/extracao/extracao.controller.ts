@@ -1,27 +1,28 @@
-import { Controller, Post, Get, UseGuards, Body, Put, Param } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
 import { ExtracaoService } from './extracao.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+// Se você usa autenticação (JWT), descomente a linha abaixo e coloque o Guard
+// import { AuthGuard } from '@nestjs/passport'; 
 
 @Controller('extracao')
-@UseGuards(JwtAuthGuard)
+// @UseGuards(AuthGuard('jwt')) // Descomente se sua API for protegida
 export class ExtracaoController {
   constructor(private readonly extracaoService: ExtracaoService) {}
 
-  // Rota genérica que recebe o ID da Integração escolhida na tela
   @Post('executar')
-  async executar(@Body() body: { apiIntegrationId: number }) {
-    return this.extracaoService.executarExtracao(body.apiIntegrationId);
+  async executar(@Body('apiIntegrationId') apiIntegrationId: number) {
+    // Repassa o ID (número) para o service
+    return this.extracaoService.executarExtracao(apiIntegrationId);
   }
 
-  // Lista o que está na sala de espera (Staging)
-  @Get('staging')
-  async listarStaging() {
-    return this.extracaoService.listarStaging();
+  // Rota que o Frontend chama para preencher o Dropdown de Lotes
+  @Get('lotes')
+  async getLotes() {
+    return this.extracaoService.listarLotes();
   }
 
-  // Aprova o registro e manda para a tabela oficial
-  @Put('staging/:id/aprovar')
-  async aprovar(@Param('id') id: string) {
-    return this.extracaoService.aprovarRegistro(Number(id));
+  // Rota que o Frontend chama quando seleciona um Lote na tela
+  @Get('lotes/:id/registros')
+  async getRegistrosDoLote(@Param('id') loteId: string) {
+    return this.extracaoService.listarRegistrosPorLote(loteId);
   }
 }

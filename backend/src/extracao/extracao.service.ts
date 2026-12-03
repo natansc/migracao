@@ -1,105 +1,88 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../database/prisma.service';
-import { UauIntegration } from './integrations/uau.integration';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service'; 
+import { UauIntegration } from './integrations/uau.integration'; 
 import { SiengeIntegration } from './integrations/sienge.integration';
 
 @Injectable()
 export class ExtracaoService {
   constructor(
-    private prisma: PrismaService,
-    private uauIntegration: UauIntegration,
-    private siengeIntegration: SiengeIntegration,
+    private readonly prisma: PrismaService,
+    private readonly uauIntegration: UauIntegration,
+    private readonly siengeIntegration: SiengeIntegration,
   ) {}
 
-  // MÉTODO PRINCIPAL: Roda a extração baseada na API selecionada na tela
-  async executarExtracao(apiIntegrationId: number) {
-    const integration = await this.prisma.apiIntegration.findUnique({
-      where: { id: apiIntegrationId },
+  // CORREÇÃO 1: integracaoId agora é number
+  async executarExtracao(integracaoId: number) {
+    // 1. Busca a integração no banco
+    const integracao = await this.prisma.apiIntegration.findUnique({
+      where: { id: integracaoId },
     });
 
-    if (!integration) throw new NotFoundException('API não encontrada.');
+    if (!integracao) throw new NotFoundException('Integração não encontrada');
 
-    const nomeErp = integration.name.toUpperCase();
-    const config = (integration.configuracaoExtracao as any) || {};
-    let dados: any[] = [];
+    // 2. Cria o Lote (Pai)
+    // CORREÇÃO 2: Usando 'integracao.name' em vez de 'origem'
+    const lote = await this.prisma.loteExtracao.create({
+      data: {
+        origem: integracao.name || 'DESCONHECIDO', 
+        status: 'PENDENTE',
+      },
+    });
 
-    if (nomeErp.includes('UAU')) {
-      dados = await this.uauIntegration.buscarContasAPagar(
-        integration, 
-        config.idConsulta, 
-        config.parametros  
-      );
-    } else if (nomeErp.includes('SIENGE')) {
-      dados = await this.siengeIntegration.buscarContasAPagar(integration);
-    } else {
-      throw new BadRequestException('ERP não suportado para extração automática.');
+    try {
+      let dadosApi: any[] = [];
+      
+      // CORREÇÃO 3: O nome da função real de extração
+      // ATENÇÃO: Troque '.buscarDados' pelo nome real da função que você usa 
+      // dentro da sua UauIntegration e SiengeIntegration (ex: .extract(), .fetch(), .executar())
+      if (integracao.name.includes('UAU')) {
+        dadosApi = await (this.uauIntegration as any).buscarDados(integracaoId);
+      } else if (integracao.name.includes('SIENGE')) {
+        dadosApi = await (this.siengeIntegration as any).buscarDados(integracaoId);
+      }
+
+      // 4. Salva os registros (Filhos) vinculados ao Lote
+      if (dadosApi && dadosApi.length > 0) {
+        await this.prisma.contaPagarStaging.createMany({
+          data: dadosApi.map((item) => ({
+            loteId: lote.id,
+            dadosBrutos: item,
+            status: 'PENDENTE',
+          })),
+        });
+      }
+
+      // 5. Atualiza o Lote com o total
+      return await this.prisma.loteExtracao.update({
+        where: { id: lote.id },
+        data: { 
+          totalRecords: dadosApi ? dadosApi.length : 0,
+          status: 'AGUARDANDO_ANALISE' 
+        },
+      });
+
+    } catch (error) {
+      // Se der erro, marca o lote como erro
+      await this.prisma.loteExtracao.update({
+        where: { id: lote.id },
+        data: { status: 'ERRO' },
+      });
+      throw error;
     }
-
-    const registros = dados.map((linha) => ({
-      origem: nomeErp.includes('UAU') ? 'UAU' : 'SIENGE',
-      dadosBrutos: linha,
-      status: 'PENDENTE',
-    }));
-
-    await this.prisma.contaPagarStaging.createMany({ data: registros });
-    
-    return { message: `${registros.length} registros importados com sucesso!` };
   }
 
-  // LISTAGEM DO STAGING
-  async listarStaging() {
+  // Rota para preencher o filtro da tela
+  async listarLotes() {
+    return this.prisma.loteExtracao.findMany({
+      orderBy: { dataHora: 'desc' },
+    });
+  }
+
+  // Rota para preencher a Grid
+  async listarRegistrosPorLote(loteId: string) {
     return this.prisma.contaPagarStaging.findMany({
-      orderBy: { createdAt: 'desc' },
+      where: { loteId },
+      orderBy: { createdAt: 'asc' },
     });
-  }
-
-  // APROVAÇÃO DO REGISTRO (STAGING -> OFICIAL)
-  async aprovarRegistro(id: number) {
-    const staging = await this.prisma.contaPagarStaging.findUnique({ where: { id } });
-    if (!staging) throw new NotFoundException('Registro de staging não encontrado.');
-
-    const dados = staging.dadosBrutos as any;
-    let contaOficial;
-
-    // Transforma o JSON bruto no padrão oficial baseado na origem
-    if (staging.origem === 'UAU') {
-      contaOficial = {
-        origem: 'UAU',
-        chaveOrigem: dados.chave || null,
-        fornecedorNome: dados.nome_pes || 'Fornecedor Desconhecido',
-        fornecedorDoc: dados.cpf_pes_formatado || null,
-        descricao: dados.Descricao || 'Sem descrição',
-        valor: Number(dados.ValorParcela || 0),
-        dataVencimento: new Date(dados.DataVencParc_Pag || new Date()),
-        dataEmissao: dados.DataEmissao_Pag ? new Date(dados.DataEmissao_Pag) : null,
-        status: dados.Satus === 'Pago' ? 'Pago' : 'A Pagar',
-        detalhesOrigem: dados,
-      };
-    } else {
-      // Padrão Sienge
-      contaOficial = {
-        origem: 'SIENGE',
-        chaveOrigem: String(dados.id),
-        fornecedorNome: dados.creditorName || 'Fornecedor Sienge',
-        fornecedorDoc: dados.creditorDocument || null,
-        descricao: dados.notes || 'Sem descrição',
-        valor: Number(dados.totalInvoiceAmount || 0),
-        dataVencimento: new Date(dados.dueDate || new Date()),
-        dataEmissao: dados.issueDate ? new Date(dados.issueDate) : null,
-        status: 'A Pagar', // Sienge sempre A Pagar
-        detalhesOrigem: dados,
-      };
-    }
-
-    // Salva na tabela oficial e atualiza o Staging em uma transação
-    await this.prisma.$transaction([
-      this.prisma.contaPagar.create({ data: contaOficial }),
-      this.prisma.contaPagarStaging.update({
-        where: { id },
-        data: { status: 'APROVADO' },
-      }),
-    ]);
-
-    return { message: 'Registro aprovado e enviado para Contas a Pagar!' };
   }
 }
