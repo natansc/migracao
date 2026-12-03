@@ -6,15 +6,21 @@ import { DatabaseModule } from './database/database.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { ApiIntegrationsModule } from './api-integrations/api-integrations.module';
+import { CryptoModule } from './common/crypto/crypto.module';
+import { ContasPagarModule } from './contas-pagar/contas-pagar.module';
+import { ExtracaoModule } from './extracao/extracao.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     UsersModule,
-    User m
+
     AuthModule,
+    CryptoModule,
     ApiIntegrationsModule,
+    ContasPagarModule,
+    ExtracaoModule,
     
   ],
   controllers: [AppController],

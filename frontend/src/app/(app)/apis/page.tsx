@@ -1,10 +1,9 @@
 "use client";
 
 /* eslint-disable react-hooks/set-state-in-effect */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 type ApiItem = {
   id: number;
@@ -57,6 +56,7 @@ function useApis() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -64,40 +64,41 @@ function useApis() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
+  // Novos estados para UX
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [deleteItem, setDeleteItem] = useState<ApiItem | null>(null);
+
   useEffect(() => {
     setIsAdmin(window.localStorage.getItem("tm_role") === "ADMIN");
   }, []);
 
+  const showToast = useCallback((message: string, type: "success" | "error") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/api-list`, {
+      // ROTA CORRETA DO NOSSO BACKEND
+      const query = search ? `?search=${encodeURIComponent(search)}` : "";
+      const response = await fetch(`${API_BASE_URL}/api-integrations${query}`, {
         headers: authHeaders(),
       });
       if (!response.ok) throw new Error();
-      const data = (await response.json()) as ApiItem[];
-      setItems(data);
+      const data = await response.json();
+      setItems(data.data || []); // O backend retorna paginado { data, total... }
       setError(null);
     } catch {
       setError("Não foi possível carregar as APIs cadastradas.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [search]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return items;
-    return items.filter((item) =>
-      [item.name, item.description, item.host, item.username]
-        .join(" ")
-        .toLowerCase()
-        .includes(term),
-    );
-  }, [items, search]);
+    const delay = setTimeout(() => void load(), 300); // Debounce na busca
+    return () => clearTimeout(delay);
+  }, [load, search]);
 
   const handleFieldChange = (key: keyof FormState, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -135,22 +136,24 @@ function useApis() {
 
     try {
       const isEdit = editingId !== null;
-      const payload: Record<string, string> = {
+      const payload: any = {
         name: form.name,
         description: form.description,
         host: form.host,
         username: form.username,
-        lastModifiedBy: window.localStorage.getItem("tm_username") ?? "",
       };
+      
+      // Só envia a senha/token se estiverem preenchidos (para não sobrescrever vazio na edição)
       if (!isEdit || form.password) payload.password = form.password;
       if (!isEdit || form.token) payload.token = form.token;
 
+      // ROTAS CORRETAS DO NOSSO BACKEND
       const response = await fetch(
         isEdit
-          ? `${API_BASE_URL}/api/api-update/${editingId}`
-          : `${API_BASE_URL}/api/api-create`,
+          ? `${API_BASE_URL}/api-integrations/${editingId}`
+          : `${API_BASE_URL}/api-integrations`,
         {
-          method: isEdit ? "PUT" : "POST",
+          method: isEdit ? "PATCH" : "POST",
           headers: {
             "Content-Type": "application/json",
             ...authHeaders(),
@@ -159,92 +162,68 @@ function useApis() {
         },
       );
 
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        // Se o backend retornar um array de erros, junta tudo com quebra de linha
+        if (Array.isArray(errorData.message)) {
+          throw new Error(errorData.message.join('\n'));
+        }
+        throw new Error(errorData.message || "Erro ao salvar");
+      }
 
       setModalOpen(false);
+      showToast(isEdit ? "API atualizada com sucesso!" : "API criada com sucesso!", "success");
       void load();
-    } catch {
-      setFormError("Não foi possível salvar a API. Tente novamente.");
+    } catch (err: any) {
+      setFormError(err.message || "Não foi possível salvar a API. Tente novamente.");
     } finally {
       setSaving(false);
     }
-  }, [editingId, form, isAdmin, load]);
+  }, [editingId, form, isAdmin, load, showToast]);
 
-  const deleteApi = useCallback(
-    async (item: ApiItem) => {
-      if (!isAdmin) return;
-      if (!window.confirm(`Deseja realmente excluir a API "${item.name}"?`)) return;
-
-      try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/api-delete/${item.id}`,
-          { method: "DELETE", headers: authHeaders() },
-        );
-        if (!response.ok) throw new Error();
-        setFormError(null);
-        void load();
-      } catch {
-        setFormError("Não foi possível excluir a API.");
-      }
-    },
-    [isAdmin, load],
-  );
-
-  const handleDelete = (item: ApiItem) => {
+  const confirmDelete = (item: ApiItem) => {
     if (!isAdmin) {
       setFormError("Apenas administradores podem excluir APIs.");
       return;
     }
-    setFormError(null);
-    void deleteApi(item);
+    setDeleteItem(item); // Abre o modal de exclusão
   };
 
+  const executeDelete = useCallback(async () => {
+    if (!deleteItem) return;
+
+    try {
+      // ROTA CORRETA DO NOSSO BACKEND
+      const response = await fetch(`${API_BASE_URL}/api-integrations/${deleteItem.id}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      if (!response.ok) throw new Error();
+      
+      setDeleteItem(null); // Fecha o modal
+      showToast("API excluída com sucesso!", "success");
+      void load();
+    } catch {
+      setDeleteItem(null);
+      showToast("Erro ao excluir a API.", "error");
+    }
+  }, [deleteItem, load, showToast]);
+
   return {
-    items,
-    filtered,
-    loading,
-    error,
-    search,
-    setSearch,
-    modalOpen,
-    setModalOpen,
-    editingId,
-    form,
-    saving,
-    formError,
-    isAdmin,
-    openCreate,
-    openEdit,
-    save,
-    handleDelete,
-    handleFieldChange,
-    fields,
+    items, loading, error, search, setSearch, modalOpen, setModalOpen, editingId, form, saving, formError,
+    isAdmin, openCreate, openEdit, save, confirmDelete, handleFieldChange, fields,
+    toast, deleteItem, setDeleteItem, executeDelete
   };
 }
 
 export default function ApisPage() {
   const {
-    filtered,
-    loading,
-    error,
-    search,
-    setSearch,
-    modalOpen,
-    setModalOpen,
-    editingId,
-    form,
-    saving,
-    formError,
-    isAdmin,
-    openCreate,
-    openEdit,
-    save,
-    handleDelete,
-    handleFieldChange,
-    fields,
+    items, loading, error, search, setSearch, modalOpen, setModalOpen, editingId, form, saving, formError,
+    isAdmin, openCreate, openEdit, save, confirmDelete, handleFieldChange, fields,
+    toast, deleteItem, setDeleteItem, executeDelete
   } = useApis();
 
-  if (loading) {
+  if (loading && items.length === 0) {
     return (
       <div className="flex h-96 items-center justify-center text-sm font-medium text-[#6B7280]">
         Carregando...
@@ -264,22 +243,22 @@ export default function ApisPage() {
 
   return (
     <section className="p-6 max-w-7xl mx-auto">
+      {/* COMPONENTE DE TOAST */}
+      {toast && (
+        <div className={`fixed top-4 right-4 z-[100] flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg transition-all animate-in slide-in-from-top-2 ${toast.type === "success" ? "bg-green-600" : "bg-red-600"}`}>
+          {toast.type === "success" ? "✅" : "❌"} {toast.message}
+        </div>
+      )}
+
       {/* Header da Página */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#191A1C] tracking-tight">
-            APIs
-          </h1>
-          <p className="text-sm text-[#6B7280] mt-0.5">
-            Cadastro e manutenção das integrações de API.
-          </p>
+          <h1 className="text-xl font-bold text-[#191A1C] tracking-tight">APIs</h1>
+          <p className="text-sm text-[#6B7280] mt-0.5">Cadastro e manutenção das integrações de API.</p>
         </div>
 
         {isAdmin && (
-          <button
-            onClick={openCreate}
-            className="inline-flex items-center justify-center rounded-lg bg-[#1A6EE8] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1656C0] focus:outline-none focus:ring-2 focus:ring-[#1A6EE8]/20"
-          >
+          <button onClick={openCreate} className="inline-flex items-center justify-center rounded-lg bg-[#1A6EE8] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1656C0]">
             + Nova API
           </button>
         )}
@@ -302,73 +281,39 @@ export default function ApisPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#E2E4E7] bg-[#F9FAFB]">
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                  Nome
-                </th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                  Host
-                </th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                  Usuário
-                </th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                  Última alteração
-                </th>
-                <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                  Ações
-                </th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Nome</th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Host</th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Usuário</th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Última alteração</th>
+                <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E4E7]">
-              {filtered.map((item) => (
+              {items.map((item) => (
                 <tr key={item.id} className="transition hover:bg-[#F9FAFB]/60">
                   <td className="px-5 py-4">
                     <p className="text-sm font-medium text-[#191A1C]">{item.name}</p>
                     <p className="text-xs text-[#6B7280] mt-0.5">{item.description}</p>
                   </td>
-                  <td className="px-5 py-4 text-xs font-mono text-[#6B7280]">
-                    {item.host}
-                  </td>
-                  <td className="px-5 py-4 text-sm text-[#6B7280]">
-                    {item.username || "-"}
-                  </td>
+                  <td className="px-5 py-4 text-xs font-mono text-[#6B7280]">{item.host}</td>
+                  <td className="px-5 py-4 text-sm text-[#6B7280]">{item.username || "-"}</td>
                   <td className="px-5 py-4 text-sm text-[#6B7280]">
                     <p className="font-medium text-[#191A1C]">{item.lastModifiedBy || "-"}</p>
-                    <p className="text-xs text-[#9A9B9E]">
-                      {new Date(item.updatedAt).toLocaleString("pt-BR")}
-                    </p>
+                    <p className="text-xs text-[#9A9B9E]">{new Date(item.updatedAt).toLocaleString("pt-BR")}</p>
                   </td>
                   <td className="px-5 py-4 text-right space-x-3">
                     {isAdmin && (
                       <>
-                        <button
-                          onClick={() => openEdit(item)}
-                          className="text-sm font-medium text-[#1A6EE8] hover:underline"
-                          title="Editar"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item)}
-                          className="text-sm font-medium text-[#E53E3E] hover:underline"
-                          title="Excluir"
-                        >
-                          Excluir
-                        </button>
+                        <button onClick={() => openEdit(item)} className="text-sm font-medium text-[#1A6EE8] hover:underline">Editar</button>
+                        <button onClick={() => confirmDelete(item)} className="text-sm font-medium text-[#E53E3E] hover:underline">Excluir</button>
                       </>
                     )}
                   </td>
                 </tr>
               ))}
-
-              {filtered.length === 0 && (
+              {items.length === 0 && (
                 <tr>
-                  <td
-                    colSpan={5}
-                    className="px-6 py-12 text-center text-sm text-[#6B7280]"
-                  >
-                    Nenhuma API encontrada.
-                  </td>
+                  <td colSpan={5} className="px-6 py-12 text-center text-sm text-[#6B7280]">Nenhuma API encontrada.</td>
                 </tr>
               )}
             </tbody>
@@ -376,88 +321,64 @@ export default function ApisPage() {
         </div>
       </div>
 
-      {/* Modal Centralizado idêntico ao de usuários */}
+      {/* MODAL DE CRIAR/EDITAR API */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-[#191A1C]/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setModalOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="relative z-50 w-full max-w-lg rounded-xl bg-white shadow-2xl overflow-hidden border border-[#E2E4E7] animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
-            {/* Cabeçalho do Modal */}
+          <div className="absolute inset-0 bg-[#191A1C]/50 backdrop-blur-xs" onClick={() => setModalOpen(false)} />
+          <div className="relative z-50 w-full max-w-lg rounded-xl bg-white shadow-2xl overflow-hidden border border-[#E2E4E7] animate-in fade-in zoom-in-95 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#E2E4E7] px-6 py-4 bg-[#F9FAFB]">
-              <h2 className="text-base font-bold text-[#191A1C]">
-                {isEdit ? "Editar API" : "Nova API"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Fechar"
-                className="rounded-md p-1.5 text-[#9A9B9E] transition hover:bg-[#E2E4E7]/50 hover:text-[#191A1C]"
-              >
-                ✕
-              </button>
+              <h2 className="text-base font-bold text-[#191A1C]">{isEdit ? "Editar API" : "Nova API"}</h2>
+              <button onClick={() => setModalOpen(false)} className="rounded-md p-1.5 text-[#9A9B9E] hover:bg-[#E2E4E7]/50">✕</button>
             </div>
 
-            {/* Corpo do Formulário */}
             <div className="space-y-4 px-6 py-5 overflow-y-auto flex-1">
               {fields.map((field) => {
                 const secret = field.key === "password" || field.key === "token";
                 return (
                   <div key={field.key}>
-                    <label
-                      htmlFor={`api-${field.key}`}
-                      className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280]"
-                    >
-                      {field.label}
-                    </label>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280]">{field.label}</label>
                     <input
-                      id={`api-${field.key}`}
                       type={secret ? "password" : "text"}
-                      required={false}
                       value={form[field.key]}
-                      onChange={(e) =>
-                        handleFieldChange(field.key, e.target.value)
-                      }
-                      placeholder={
-                        secret && isEdit
-                          ? "Deixe em branco para manter"
-                          : field.placeholder
-                      }
+                      onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                      placeholder={secret && isEdit ? "Deixe em branco para manter" : field.placeholder}
                       className={inputClass}
                     />
                   </div>
                 );
               })}
+                {formError && (
+                  <div className="rounded-lg border border-[#E53E3E]/30 bg-[#E53E3E]/10 px-3.5 py-2.5 text-sm text-[#E53E3E] whitespace-pre-line">
+                    {formError}
+                  </div>
+)}
+              </div>
 
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-[#E53E3E]/30 bg-[#E53E3E]/10 px-3.5 py-2.5 text-sm text-[#E53E3E]"
-                >
-                  {formError}
-                </div>
-              )}
-            </div>
-
-            {/* Rodapé do Modal */}
             <div className="border-t border-[#E2E4E7] px-6 py-4 bg-[#F9FAFB] flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg border border-[#E2E4E7] bg-white px-4 py-2.5 text-sm font-medium text-[#191A1C] transition hover:bg-[#F0F4F8]"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={save}
-                className="inline-flex items-center justify-center rounded-lg bg-[#1A6EE8] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1656C0] disabled:cursor-not-allowed disabled:opacity-60"
-              >
+              <button onClick={() => setModalOpen(false)} className="rounded-lg border border-[#E2E4E7] bg-white px-4 py-2.5 text-sm font-medium hover:bg-[#F0F4F8]">Cancelar</button>
+              <button disabled={saving} onClick={save} className="rounded-lg bg-[#1A6EE8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1656C0] disabled:opacity-60">
                 {saving ? "Salvando..." : isEdit ? "Atualizar" : "Cadastrar"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
+      {deleteItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-[#191A1C]/50 backdrop-blur-xs" onClick={() => setDeleteItem(null)} />
+          <div className="relative z-50 w-full max-w-sm rounded-xl bg-white shadow-2xl overflow-hidden border border-[#E2E4E7] animate-in fade-in zoom-in-95">
+            <div className="px-6 py-6 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 mb-4">
+                <span className="text-2xl">⚠️</span>
+              </div>
+              <h2 className="text-lg font-bold text-[#191A1C]">Excluir API</h2>
+              <p className="text-sm text-[#6B7280] mt-2">Tem certeza que deseja excluir a API <strong>{deleteItem.name}</strong>? Essa ação não poderá ser desfeita.</p>
+            </div>
+            <div className="border-t border-[#E2E4E7] px-6 py-4 bg-[#F9FAFB] flex items-center justify-center gap-3">
+              <button onClick={() => setDeleteItem(null)} className="w-full rounded-lg border border-[#E2E4E7] bg-white px-4 py-2.5 text-sm font-medium hover:bg-[#F0F4F8]">Cancelar</button>
+              <button onClick={executeDelete} className="w-full rounded-lg bg-[#E53E3E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#C53030]">Sim, Excluir</button>
             </div>
           </div>
         </div>

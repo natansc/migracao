@@ -1,81 +1,41 @@
-import { Injectable, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class CryptoService {
   private readonly algorithm = 'aes-256-gcm';
-  private readonly ivLength = 12;
-  private readonly authTagLength = 16;
+  private readonly key: Buffer;
 
   constructor() {
-    if (!process.env.CRYPTO_KEY) {
-      throw new Error('CRYPTO_KEY environment variable is not defined.');
-    }
-
-    const keyBuffer = Buffer.from(process.env.CRYPTO_KEY, 'hex');
-
-    if (keyBuffer.length !== 32) {
-      throw new BadRequestException(
-        'CRYPTO_KEY deve ser um hex de 32 bytes (64 caracteres hexadecimais).',
-      );
-    }
+    const secret = process.env.CRYPTO_KEY;
+    if (!secret) throw new Error('CRYPTO_KEY não configurada no .env');
+    this.key = Buffer.from(secret, 'hex');
   }
 
-  encrypt(value: string): string {
-    if (typeof value !== 'string') {
-      throw new BadRequestException('Valor a ser criptografado deve ser uma string.');
-    }
-
-    const iv = crypto.randomBytes(this.ivLength);
-    const keyBuffer = Buffer.from(process.env.CRYPTO_KEY, 'hex');
-    const cipher = crypto.createCipheriv(this.algorithm, keyBuffer, iv);
-
-    const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-    const authTag = cipher.getAuthTag();
-
-    return [
-      iv.toString('base64'),
-      authTag.toString('base64'),
-      ciphertext.toString('base64'),
-    ].join(':');
-  }
-
-  decrypt(encryptedValue: string): string {
-    if (typeof encryptedValue !== 'string' || encryptedValue.trim() === '') {
-      return '';
-    }
-
-    const parts = encryptedValue.split(':');
-    if (parts.length !== 3) {
-      throw new BadRequestException('Formato de valor criptografado inválido.');
-    }
-
-    const iv = Buffer.from(parts[0], 'base64');
-    const authTag = Buffer.from(parts[1], 'base64');
-    const ciphertext = Buffer.from(parts[2], 'base64');
-
-    if (iv.length !== this.ivLength) {
-      throw new BadRequestException('Tamanho de IV inválido.');
-    }
-
-    if (authTag.length !== this.authTagLength) {
-      throw new BadRequestException('Tamanho de authTag inválido.');
-    }
-
-    const keyBuffer = Buffer.from(process.env.CRYPTO_KEY, 'hex');
-    const decipher = crypto.createDecipheriv(this.algorithm, keyBuffer, iv);
-    decipher.setAuthTag(authTag);
-
-    let decrypted;
+  encrypt(text: string): string {
     try {
-      decrypted = Buffer.concat([
-        decipher.update(ciphertext),
-        decipher.final(),
-      ]);
-    } catch {
-      throw new BadRequestException('Falha na descriptografia: dados corrompidos ou chave inválida.');
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv(this.algorithm, this.key, iv);
+      const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+      const authTag = cipher.getAuthTag();
+      return `${iv.toString('base64')}:${authTag.toString('base64')}:${encrypted.toString('base64')}`;
+    } catch (error) {
+      throw new InternalServerErrorException('Erro ao criptografar dados');
     }
+  }
 
-    return decrypted.toString('utf8');
+  decrypt(hash: string): string {
+    try {
+      const [ivBase64, authTagBase64, encryptedBase64] = hash.split(':');
+      const iv = Buffer.from(ivBase64, 'base64');
+      const authTag = Buffer.from(authTagBase64, 'base64');
+      const encrypted = Buffer.from(encryptedBase64, 'base64');
+      const decipher = crypto.createDecipheriv(this.algorithm, this.key, iv);
+      decipher.setAuthTag(authTag);
+      const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
+      return decrypted.toString('utf8');
+    } catch (error) {
+      throw new InternalServerErrorException('Erro ao descriptografar dados');
+    }
   }
 }

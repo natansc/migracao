@@ -22,6 +22,7 @@ model ApiIntegration {
   username       String
   password       String
   token          String
+  configuracaoExtracao Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   lastModifiedBy String
@@ -53,4 +54,32 @@ model ApiIntegrationUser {
 
   @@unique([apiIntegrationId, userId])
   
+}
+
+
+model ContaPagarStaging {
+  id             Int      @id @default(autoincrement())
+  origem         String   // "UAU" ou "SIENGE"
+  dadosBrutos    Json     
+  status         String   @default("PENDENTE")
+  createdAt      DateTime @default(now())
+}
+
+model ContaPagar {
+  id                 Int      @id @default(autoincrement())
+  origem             String   // "UAU", "SIENGE" ou "MANUAL"
+  chaveOrigem        String?  
+  
+  fornecedorNome     String
+  fornecedorDoc      String?  
+  descricao          String?
+  valor              Decimal  @db.Decimal(10, 2)
+  dataVencimento     DateTime
+  dataEmissao        DateTime?
+  status             String   // "A Pagar" ou "Pago"
+  
+  detalhesOrigem     Json?    
+  
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }

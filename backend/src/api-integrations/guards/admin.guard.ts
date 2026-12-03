@@ -1,25 +1,9 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  ForbiddenException,
-} from '@nestjs/common';
-import { Request } from 'express';
-
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 @Injectable()
 export class AdminGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<Request>();
-    const user = (request as Request & { user?: { role?: string } }).user;
-
-    if (!user || !user.role) {
-      throw new ForbiddenException('Acesso restrito a administradores.');
-    }
-
-    if (user.role !== 'ADMIN') {
-      throw new ForbiddenException('Acesso restrito a administradores.');
-    }
-
+    const user = context.switchToHttp().getRequest().user;
+    if (user?.role !== 'ADMIN') throw new ForbiddenException('Acesso restrito a administradores');
     return true;
   }
 }

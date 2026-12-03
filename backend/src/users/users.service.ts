@@ -102,7 +102,7 @@ export class UsersService implements OnModuleInit {
     });
   }
 
-  async create(data: CreateUserDto) {
+   async create(data: CreateUserDto) {
     const existing = await this.prisma.user.findUnique({
       where: { username: data.username },
     });
@@ -111,7 +111,12 @@ export class UsersService implements OnModuleInit {
       throw new ConflictException(`Usuário '${data.username}' já existe.`);
     }
 
-    // Hash da senha antes de salvar
+    // CORREÇÃO AQUI (Linha 116):
+    if (!data.password) {
+      throw new BadRequestException('A senha é obrigatória');
+    }
+    
+    // CORREÇÃO AQUI (Linha 119):
     const hashedPassword = await this.authService.hashPassword(data.password);
 
     return this.prisma.user.create({
@@ -121,6 +126,7 @@ export class UsersService implements OnModuleInit {
         role: data.role,
         password: hashedPassword,
       },
+      // ...,
       select: {
         id: true,
         username: true,

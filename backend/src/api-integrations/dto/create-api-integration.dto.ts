@@ -1,47 +1,37 @@
-import {
-  IsString,
-  IsOptional,
-  IsUrl,
-  MinLength,
-  MaxLength,
-  IsInt,
-  IsArray,
-  IsUUID,
-  ArrayNotEmpty,
-} from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsString, IsNotEmpty, IsUrl, MinLength, IsOptional, IsArray, IsNumber, IsObject } from 'class-validator';
 
 export class CreateApiIntegrationDto {
-  @IsString()
+  @IsString({ message: 'O nome deve ser um texto.' })
+  @IsNotEmpty({ message: 'O nome é obrigatório.' })
   @MinLength(3, { message: 'O nome deve ter no mínimo 3 caracteres.' })
-  @MaxLength(100, { message: 'O nome não pode ter mais de 100 caracteres.' })
   name: string;
-
+  
+  @IsString({ message: 'A descrição deve ser um texto.' })
   @IsOptional()
-  @IsString()
-  @MaxLength(255, { message: 'A descrição não pode ter mais de 255 caracteres.' })
   description?: string;
 
-  @IsUrl({}, { message: 'Host deve ser uma URL válida.' })
-  @IsString()
-  @MaxLength(255)
+  @IsUrl({}, { message: 'O host deve ser uma URL válida (ex: https://api.exemplo.com).' })
+  @IsNotEmpty({ message: 'O host é obrigatório.' })
   host: string;
 
-  @IsString()
-  @MaxLength(100, { message: 'O usuário não pode ter mais de 100 caracteres.' })
+  @IsString({ message: 'O usuário deve ser um texto.' })
+  @IsNotEmpty({ message: 'O usuário é obrigatório.' })
   username: string;
 
-  @IsString()
+  @IsString({ message: 'A senha deve ser um texto.' })
   @MinLength(6, { message: 'A senha deve ter no mínimo 6 caracteres.' })
   password: string;
 
+  @IsString({ message: 'O token deve ser um texto.' })
   @IsOptional()
-  @IsString()
-  @MaxLength(500)
   token?: string;
 
+  @IsArray({ message: 'Os usuários devem ser uma lista.' })
+  @IsNumber({}, { each: true, message: 'ID de usuário inválido.' })
   @IsOptional()
-  @IsArray()
-  @IsUUID('4', { each: true, message: 'Todos os IDs de usuário devem ser UUIDs válidos.' })
-  userIds?: string[];
+  userIds?: number[];
+  
+  @IsObject()
+  @IsOptional()
+  configuracaoExtracao?: Record<string, any>;
 }

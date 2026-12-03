@@ -1,14 +1,15 @@
 import { Module } from '@nestjs/common';
-import { ApiIntegrationsController } from './api-integrations.controller';
 import { ApiIntegrationsService } from './api-integrations.service';
-import { CryptoModule } from '../common/crypto/crypto.module';
+import { ApiIntegrationsController } from './api-integrations.controller';
 import { DatabaseModule } from '../database/database.module';
-import { AuthModule } from '../auth/auth.module';
+import { AuthModule } from '../auth/auth.module'; // <-- IMPORTANTE: Importar o AuthModule
 
 @Module({
-  imports: [DatabaseModule, AuthModule, CryptoModule],
+  imports: [
+    DatabaseModule,
+    AuthModule, // <-- IMPORTANTE: Adicionar aqui
+  ],
   controllers: [ApiIntegrationsController],
   providers: [ApiIntegrationsService],
-  exports: [ApiIntegrationsService],
 })
 export class ApiIntegrationsModule {}

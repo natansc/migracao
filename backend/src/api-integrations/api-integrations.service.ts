@@ -1,336 +1,136 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-  BadRequestException,
-} from '@nestjs/common';
-import { PrismaService } from '../../database/prisma.service';
-import { CryptoService } from '../../common/crypto/crypto.service';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
+import { CryptoService } from '../common/crypto/crypto.service';
 import { CreateApiIntegrationDto } from './dto/create-api-integration.dto';
 import { UpdateApiIntegrationDto } from './dto/update-api-integration.dto';
 import { QueryApiIntegrationDto } from './dto/query-api-integration.dto';
-import { AssociateUsersDto } from './dto/associate-users.dto';
-
-export interface SanitizedApiIntegration {
-  id: number;
-  name: string;
-  description: string | null;
-  host: string;
-  username: string;
-  lastModifiedBy: string;
-  createdAt: Date;
-  updatedAt: Date;
-  users: Array<{
-    id: number;
-    username: string;
-    email: string | null;
-  }>;
-}
-
-export interface ApiIntegrationListResponse {
-  data: SanitizedApiIntegration[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
 
 @Injectable()
 export class ApiIntegrationsService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly cryptoService: CryptoService,
+    private prisma: PrismaService,
+    private crypto: CryptoService,
   ) {}
 
-  private sanitize(api: {
-    id: number;
-    name: string;
-    description: string | null;
-    host: string;
-    username: string;
-    password: string;
-    token: string;
-    lastModifiedBy: string;
-    createdAt: Date;
-    updatedAt: Date;
-    users: Array<{
-      id: number;
-      username: string;
-      email: string | null;
-      apiIntegrationId: number;
-      userId: number;
-    }>;
-  }): SanitizedApiIntegration {
-    const users = (api.users ?? [])
-      .map((u) => ({
-        id: u.id,
-        username: u.username,
-        email: u.email,
-      }))
-      .filter(Boolean);
-
+  private sanitize(integration: any) {
+    if (!integration) return null;
+    const { password, token, users, ...rest } = integration;
     return {
-      id: api.id,
-      name: api.name,
-      description: api.description,
-      host: api.host,
-      username: api.username,
-      lastModifiedBy: api.lastModifiedBy,
-      createdAt: api.createdAt,
-      updatedAt: api.updatedAt,
-      users,
+      ...rest,
+      users: users?.map((u: any) => ({ id: u.user.id, username: u.user.username, email: u.user.email })) || [],
     };
   }
 
-  async create(
-    data: CreateApiIntegrationDto,
-  ): Promise<SanitizedApiIntegration> {
-    const { userIds, ...integrationData } = data;
+  async create(dto: CreateApiIntegrationDto, currentUser: any) {
+   const existing = await this.prisma.apiIntegration.findFirst({ where: { name: dto.name } });
 
-    const existing = await this.prisma.apiIntegration.findUnique({
-      where: { name: integrationData.name },
+    if (existing) throw new ConflictException('Já existe uma integração com esse nome');
+
+    const encryptedPassword = this.crypto.encrypt(dto.password);
+    const encryptedToken = dto.token ? this.crypto.encrypt(dto.token) : '';
+
+    const integration = await this.prisma.apiIntegration.create({
+      data: {
+        name: dto.name,
+        description: dto.description || '', // Prisma exige string
+        host: dto.host,
+        username: dto.username,
+        password: encryptedPassword,
+        token: encryptedToken, // Prisma exige string
+        lastModifiedBy: currentUser?.username || 'system',
+        users: dto.userIds?.length
+          ? { 
+              create: dto.userIds.map((id: any) => ({ 
+                user: { connect: { id: Number(id) } } // Resolve o erro de relação do Prisma
+              })) 
+            }
+          : undefined,
+      },
+      include: { users: { include: { user: true } } },
     });
 
-    if (existing) {
-      throw new ConflictException(
-        'Integration with name ' + integrationData.name + ' already exists.',
-      );
-    }
-
-    const encryptedPassword =
-      integrationData.password != null
-        ? this.cryptoService.encrypt(integrationData.password)
-        : null;
-
-    const encryptedToken =
-      integrationData.token != null ? this.cryptoService.encrypt(integrationData.token) : null;
-
-    const apiIntegration = await this.prisma.$transaction(async (tx) => {
-      const integration = await tx.apiIntegration.create({
-        data: {
-          ...integrationData,
-          password: encryptedPassword,
-          token: encryptedToken,
-        },
-      });
-
-      if (userIds && userIds.length > 0) {
-        const users = await tx.user.findMany({
-          where: { id: { in: userIds } },
-          select: { id: true },
-        });
-
-        const validUserIds = users.map((u) => u.id);
-
-        if (users.length !== userIds.length) {
-          const notFound = userIds.filter((id) => !users.some((u) => u.id === id));
-          throw new BadRequestException(
-            'Users not found: ' + notFound.map((id) => id).join(', '),
-          );
-        }
-
-        await tx.apiIntegrationUser.createMany({
-          data: validUserIds.map((userId) => ({
-            apiIntegrationId: integration.id,
-            userId,
-          })),
-        });
-      }
-
-      return integration;
-    });
-
-    return this.sanitize(apiIntegration);
+    return this.sanitize(integration);
   }
 
-  findAll(dto: QueryApiIntegrationDto): Promise<ApiIntegrationListResponse> {
-    const page = dto.page;
-    const limit = dto.limit;
+  async findAll(query: QueryApiIntegrationDto) {
+    const page = query.page || 1;
+    const limit = query.limit || 10;
+    const { search, userId } = query;
     const skip = (page - 1) * limit;
 
     const where: any = {};
-    if (dto.search) {
+    if (search) {
       where.OR = [
-        { name: { contains: dto.search, mode: 'insensitive' } },
-        { description: { contains: dto.search, mode: 'insensitive' } },
+        { name: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
       ];
     }
-
-    if (dto.userId) {
-      where.users = { some: { userId: Number(dto.userId) } };
+    if (userId) {
+      where.users = { some: { userId: Number(userId) } };
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const [data, total] = await Promise.all([
-        tx.apiIntegration.findMany({
-          where,
-          skip,
-          take: limit,
-          orderBy: { name: 'asc' },
-          include: {
-            users: {
-              select: {
-                id: true,
-                username: true,
-                email: true,
-              },
-            },
-          },
-        }),
-        tx.apiIntegration.count({ where }),
-      ]);
+    const [total, data] = await Promise.all([
+      this.prisma.apiIntegration.count({ where }),
+      this.prisma.apiIntegration.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: 'asc' },
+        include: { users: { include: { user: true } } },
+      }),
+    ]);
 
-      return {
-        data: data.map((i) => this.sanitize(i)),
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      };
-    });
+    return {
+      data: data.map((item) => this.sanitize(item)),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
-  async findOne(id: number): Promise<SanitizedApiIntegration> {
-    const api = await this.prisma.apiIntegration.findUnique({
+  async findOne(id: number) {
+    const integration = await this.prisma.apiIntegration.findUnique({
       where: { id },
-      include: {
-        users: {
-          select: {
-            id: true,
-            username: true,
-            email: true,
-          },
-        },
-      },
+      include: { users: { include: { user: true } } },
     });
-
-    if (!api) {
-      throw new NotFoundException('Integration with ID ' + id + ' not found.');
-    }
-
-    return this.sanitize(api);
+    if (!integration) throw new NotFoundException('Integração não encontrada');
+    return this.sanitize(integration);
   }
 
+  async update(id: number, dto: UpdateApiIntegrationDto, currentUser: any) {
+    await this.findOne(id);
 
-  async update(
-    id: number,
-    data: UpdateApiIntegrationDto,
-  ): Promise<SanitizedApiIntegration> {
-    const existing = await this.prisma.apiIntegration.findUnique({
+    const data: any = { ...dto, lastModifiedBy: currentUser?.username || 'system' };
+    
+    if (dto.password) data.password = this.crypto.encrypt(dto.password);
+    if (dto.token) data.token = this.crypto.encrypt(dto.token);
+
+    const updated = await this.prisma.apiIntegration.update({
       where: { id },
-    });
-
-    if (!existing) {
-      throw new NotFoundException('Integration with ID ' + id + ' not found.');
-    }
-
-    const { userIds, ...updateData } = data;
-
-    if (updateData.password) {
-      updateData.password = this.cryptoService.encrypt(updateData.password);
-    }
-
-    if (updateData.token != null) {
-      updateData.token = this.cryptoService.encrypt(updateData.token);
-    }
-
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.apiIntegration.update({
-        where: { id },
-        data: {
-          ...updateData,
-          lastModifiedBy: Date.now().toString(),
-        },
-      });
-
-      if (userIds && userIds.length > 0) {
-        await tx.apiIntegrationUser.deleteMany({
-          where: { apiIntegrationId: id },
-        });
-
-        const users = await tx.user.findMany({
-          where: { id: { in: userIds } },
-          select: { id: true },
-        });
-
-        const validUserIds = users.map((u) => u.id);
-
-        if (users.length !== userIds.length) {
-          const notFound = userIds.filter((uid) => !users.some((u) => u.id === uid));
-          throw new BadRequestException(
-            'Users not found: ' + notFound.map((id) => id).join(', '),
-          );
-        }
-
-        await tx.apiIntegrationUser.createMany({
-          data: validUserIds.map((userId) => ({
-            apiIntegrationId: id,
-            userId,
-          })),
-        });
-      }
-
-      return updated;
+      data,
+      include: { users: { include: { user: true } } },
     });
 
     return this.sanitize(updated);
   }
 
-  async remove(id: number): Promise<{ id: number; deleted: boolean }> {
-    const existing = await this.prisma.apiIntegration.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      throw new NotFoundException('Integration with ID ' + id + ' not found.');
-    }
-
-    await this.prisma.apiIntegration.delete({
-      where: { id },
-    });
-
-    return { id, deleted: true };
+  async remove(id: number) {
+    await this.findOne(id);
+    await this.prisma.apiIntegration.delete({ where: { id } });
+    return { message: 'Integração removida com sucesso' };
   }
 
-  async associateUsers(id: number, data: AssociateUsersDto): Promise<SanitizedApiIntegration> {
-    const existing = await this.prisma.apiIntegration.findUnique({
-      where: { id },
-    });
+  async associateUsers(id: number, userIds: number[]) {
+    await this.findOne(id);
 
-    if (!existing) {
-      throw new NotFoundException('Integration with ID ' + id + ' not found.');
-    }
+    await this.prisma.$transaction([
+      this.prisma.apiIntegrationUser.deleteMany({ where: { apiIntegrationId: id } }),
+      this.prisma.apiIntegrationUser.createMany({
+        data: userIds.map((userId) => ({ apiIntegrationId: id, userId: Number(userId) })),
+      }),
+    ]);
 
-    const { userIds } = data;
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.apiIntegrationUser.deleteMany({
-        where: { apiIntegrationId: id },
-      });
-
-      const users = await tx.user.findMany({
-        where: { id: { in: userIds } },
-        select: { id: true },
-      });
-
-      const validUserIds = users.map((u) => u.id);
-
-      if (users.length !== userIds.length) {
-        const notFound = userIds.filter((uid) => !users.some((u) => u.id === uid));
-        throw new BadRequestException(
-          'Users not found: ' + notFound.map((id) => id).join(', '),
-        );
-      }
-
-      await tx.apiIntegrationUser.createMany({
-        data: validUserIds.map((userId) => ({
-          apiIntegrationId: id,
-          userId,
-        })),
-      });
-    });
-
-    const updated = await this.findOne(id);
-    return updated;
+    return this.findOne(id);
   }
 }

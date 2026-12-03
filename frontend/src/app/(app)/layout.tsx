@@ -91,18 +91,9 @@ const sections: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Pipeline de Migração",
-    items: [
-      { label: "1. Extração", href: "/pipeline/extracao", icon: DownloadIcon, color: "text-[#09B8C8]", activeColor: "text-[#09B8C8]" },
-      { label: "2. Importação", href: "/pipeline/importacao", icon: UploadIcon, color: "text-[#2E4CFF]", activeColor: "text-[#2E4CFF]" },
-      { label: "3. Validação & De-Para", href: "/pipeline/validacao", icon: ValidationIcon, color: "text-[#D97706]", activeColor: "text-[#D97706]" },
-      { label: "4. Executar Carga", href: "/pipeline/carga", icon: RocketIcon, color: "text-[#16A34A]", activeColor: "text-[#16A34A]" },
-    ],
-  },
-  {
     title: "Módulos de Negócio",
     items: [
-      { label: "Contas a Pagar", href: "/modulos/pagar", icon: PayIcon, color: "text-[#E53E3E]", activeColor: "text-[#E53E3E]" },
+      { label: "Contas a Pagar", href: "/contas-pagar", icon: PayIcon, color: "text-[#E53E3E]", activeColor: "text-[#E53E3E]" },
       { label: "Contas a Receber", href: "/modulos/receber", icon: ReceiveIcon, color: "text-[#02D95F]", activeColor: "text-[#02D95F]" },
       { label: "Carteira & Contratos", href: "/modulos/carteira", icon: WalletIcon, color: "text-[#C261FA]", activeColor: "text-[#C261FA]" },
     ],

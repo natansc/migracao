@@ -1,6 +1,3 @@
-import { PartialType } from '@nestjs/mapped-types';
+import { PartialType, OmitType } from '@nestjs/mapped-types';
 import { CreateApiIntegrationDto } from './create-api-integration.dto';
-
-export class UpdateApiIntegrationDto extends PartialType(CreateApiIntegrationDto) {
-  // userIds não é aceito na atualização
-}
+export class UpdateApiIntegrationDto extends PartialType(OmitType(CreateApiIntegrationDto, ['userIds'] as const)) {}

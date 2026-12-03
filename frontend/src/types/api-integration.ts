@@ -1,0 +1,3 @@
+export interface ApiIntegration { id: string; name: string; description?: string; host: string; username: string; lastModifiedBy?: string; createdAt: string; updatedAt: string; users: { id: string; username: string; email: string }[]; }
+export interface PaginatedResponse<T> { data: T[]; total: number; page: number; limit: number; totalPages: number; }
+export interface CreateApiIntegrationPayload { name: string; description?: string; host: string; username: string; password?: string; token?: string; userIds?: string[]; }
