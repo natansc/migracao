@@ -1,35 +1,27 @@
 import { Controller, Post, Get, UseGuards, Body, Put, Param } from '@nestjs/common';
 import { ExtracaoService } from './extracao.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { ExtrairUauDto } from './dto/extrair-uau.dto'; // <-- Importa o DTO
 
 @Controller('extracao')
 @UseGuards(JwtAuthGuard)
 export class ExtracaoController {
   constructor(private readonly extracaoService: ExtracaoService) {}
 
-  @Post('uau')
-  async dispararUau(@Body() extrairUauDto: ExtrairUauDto) {
-    return this.extracaoService.extrairDoUau(extrairUauDto); // <-- Repassa o DTO
+  // Rota genérica que recebe o ID da Integração escolhida na tela
+  @Post('executar')
+  async executar(@Body() body: { apiIntegrationId: number }) {
+    return this.extracaoService.executarExtracao(body.apiIntegrationId);
   }
 
-  @Post('sienge')
-  async dispararSienge() {
-    return this.extracaoService.extrairDoSienge();
-  }
-
+  // Lista o que está na sala de espera (Staging)
   @Get('staging')
   async listarStaging() {
     return this.extracaoService.listarStaging();
   }
-    // Adicione no ExtracaoController:
+
+  // Aprova o registro e manda para a tabela oficial
   @Put('staging/:id/aprovar')
   async aprovar(@Param('id') id: string) {
     return this.extracaoService.aprovarRegistro(Number(id));
-  }
-    // Rota genérica que vai receber o ID da Integração escolhida
-  @Post('executar')
-  async executar(@Body() body: { apiIntegrationId: number }) {
-    return this.extracaoService.executarExtracao(body.apiIntegrationId);
   }
 }

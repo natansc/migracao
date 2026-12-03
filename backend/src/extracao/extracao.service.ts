@@ -2,7 +2,6 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../database/prisma.service';
 import { UauIntegration } from './integrations/uau.integration';
 import { SiengeIntegration } from './integrations/sienge.integration';
-import { ExtrairUauDto } from './dto/extrair-uau.dto';
 
 @Injectable()
 export class ExtracaoService {
@@ -12,48 +11,57 @@ export class ExtracaoService {
     private siengeIntegration: SiengeIntegration,
   ) {}
 
-  async extrairDoUau(dto: ExtrairUauDto) {
-    // Passa o ID e os parâmetros recebidos do Frontend
-    const dados = await this.uauIntegration.buscarContasAPagar(dto.idConsulta, dto.parametros);
-    
-    const registros = dados.map(linha => ({
-      origem: 'UAU',
-      dadosBrutos: linha, 
-      status: 'PENDENTE',
-    }));
+  // MÉTODO PRINCIPAL: Roda a extração baseada na API selecionada na tela
+  async executarExtracao(apiIntegrationId: number) {
+    const integration = await this.prisma.apiIntegration.findUnique({
+      where: { id: apiIntegrationId },
+    });
 
-    await this.prisma.contaPagarStaging.createMany({ data: registros });
-    return { message: `UAU: ${registros.length} registros importados para validação.` };
-  }
+    if (!integration) throw new NotFoundException('API não encontrada.');
 
-  async extrairDoSienge() {
-    const dados = await this.siengeIntegration.buscarContasAPagar();
-    
-    const registros = dados.map(linha => ({
-      origem: 'SIENGE',
+    const nomeErp = integration.name.toUpperCase();
+    const config = (integration.configuracaoExtracao as any) || {};
+    let dados: any[] = [];
+
+    if (nomeErp.includes('UAU')) {
+      dados = await this.uauIntegration.buscarContasAPagar(
+        integration, 
+        config.idConsulta, 
+        config.parametros  
+      );
+    } else if (nomeErp.includes('SIENGE')) {
+      dados = await this.siengeIntegration.buscarContasAPagar(integration);
+    } else {
+      throw new BadRequestException('ERP não suportado para extração automática.');
+    }
+
+    const registros = dados.map((linha) => ({
+      origem: nomeErp.includes('UAU') ? 'UAU' : 'SIENGE',
       dadosBrutos: linha,
       status: 'PENDENTE',
     }));
 
     await this.prisma.contaPagarStaging.createMany({ data: registros });
-    return { message: `Sienge: ${registros.length} registros importados para validação.` };
+    
+    return { message: `${registros.length} registros importados com sucesso!` };
   }
 
+  // LISTAGEM DO STAGING
   async listarStaging() {
     return this.prisma.contaPagarStaging.findMany({
       orderBy: { createdAt: 'desc' },
     });
   }
 
-    // Adicione dentro do ExtracaoService:
+  // APROVAÇÃO DO REGISTRO (STAGING -> OFICIAL)
   async aprovarRegistro(id: number) {
     const staging = await this.prisma.contaPagarStaging.findUnique({ where: { id } });
-    if (!staging) throw new Error('Registro não encontrado.');
+    if (!staging) throw new NotFoundException('Registro de staging não encontrado.');
 
     const dados = staging.dadosBrutos as any;
     let contaOficial;
 
-    // MÁGICA: Transforma o JSON bruto no padrão oficial baseado na origem
+    // Transforma o JSON bruto no padrão oficial baseado na origem
     if (staging.origem === 'UAU') {
       contaOficial = {
         origem: 'UAU',
@@ -83,7 +91,7 @@ export class ExtracaoService {
       };
     }
 
-    // Salva na tabela oficial e atualiza o Staging
+    // Salva na tabela oficial e atualiza o Staging em uma transação
     await this.prisma.$transaction([
       this.prisma.contaPagar.create({ data: contaOficial }),
       this.prisma.contaPagarStaging.update({
@@ -93,40 +101,5 @@ export class ExtracaoService {
     ]);
 
     return { message: 'Registro aprovado e enviado para Contas a Pagar!' };
-  }
-  
-  // Adicione dentro do ExtracaoService:
-   async executarExtracao(apiIntegrationId: number) {
-    // 1. Busca a integração no banco para saber se é UAU ou Sienge
-    const integration = await this.prisma.apiIntegration.findUnique({
-      where: { id: apiIntegrationId },
-    });
-
-    if (!integration) throw new NotFoundException('API não encontrada.');
-
-    // 2. Descobre qual Adapter usar baseado no nome da API cadastrada
-    const nomeErp = integration.name.toUpperCase();
-    let dados: any[] = [];
-
-    if (nomeErp.includes('UAU')) {
-      // Passa a config salva no banco
-      const config = integration.configuracaoExtracao as any;
-      dados = await this.uauIntegration.buscarContasAPagar(config?.idConsulta, config?.parametros);
-    } else if (nomeErp.includes('SIENGE')) {
-      dados = await this.siengeIntegration.buscarContasAPagar();
-    } else {
-      throw new BadRequestException('ERP não suportado para extração automática.');
-    }
-
-    // 3. Salva no Staging
-    const registros = dados.map((linha) => ({
-      origem: nomeErp.includes('UAU') ? 'UAU' : 'SIENGE',
-      dadosBrutos: linha,
-      status: 'PENDENTE',
-    }));
-
-    await this.prisma.contaPagarStaging.createMany({ data: registros });
-
-    return { message: `${registros.length} registros importados com sucesso!` };
   }
 }

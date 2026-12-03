@@ -2,6 +2,7 @@
 
 /* eslint-disable react-hooks/set-state-in-effect */
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation"; // IMPORTANTE: Importar o router
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -14,6 +15,7 @@ type ApiItem = {
   createdAt: string;
   updatedAt: string;
   lastModifiedBy: string;
+  configuracaoExtracao?: any;
 };
 
 type FormState = {
@@ -23,6 +25,7 @@ type FormState = {
   username: string;
   password: string;
   token: string;
+  configuracaoExtracaoStr: string;
 };
 
 const emptyForm: FormState = {
@@ -32,18 +35,19 @@ const emptyForm: FormState = {
   username: "",
   password: "",
   token: "",
+  configuracaoExtracaoStr: "{}",
 };
 
 const inputClass =
   "mt-1.5 w-full rounded-lg border border-[#E2E4E7] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#191A1C] placeholder:text-[#9A9B9E] transition focus:border-[#1A6EE8] focus:outline-none focus:ring-2 focus:ring-[#1A6EE8]/20";
 
 const fields: { key: keyof FormState; label: string; placeholder: string }[] = [
-  { key: "name", label: "Nome", placeholder: "Ex: API Sienge" },
-  { key: "description", label: "Descrição", placeholder: "Breve descrição da integração" },
+  { key: "name", label: "Nome", placeholder: "Ex: UAU - Extração Contas" },
+  { key: "description", label: "Descrição", placeholder: "Breve descrição" },
   { key: "host", label: "Host", placeholder: "https://api.exemplo.com" },
   { key: "username", label: "Usuário", placeholder: "Usuário de acesso à API" },
   { key: "password", label: "Senha", placeholder: "Senha de acesso" },
-  { key: "token", label: "Token", placeholder: "Token Bearer ou API Key" },
+  { key: "token", label: "Token", placeholder: "Token Bearer ou API Key (Opcional)" },
 ];
 
 function authHeaders(): Record<string, string> {
@@ -52,6 +56,8 @@ function authHeaders(): Record<string, string> {
 }
 
 function useApis() {
+  const router = useRouter(); // Instanciando o router
+
   const [items, setItems] = useState<ApiItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +70,6 @@ function useApis() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  // Novos estados para UX
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [deleteItem, setDeleteItem] = useState<ApiItem | null>(null);
 
@@ -77,26 +82,48 @@ function useApis() {
     setTimeout(() => setToast(null), 3500);
   }, []);
 
+  // FUNÇÃO DE LOGOUT AUTOMÁTICO
+  const handleUnauthorized = useCallback(() => {
+    window.localStorage.removeItem("tm_access_token");
+    window.localStorage.removeItem("tm_role");
+    showToast("Sessão expirada. Faça login novamente.", "error");
+    // Pequeno delay para o usuário ler o toast antes de ser redirecionado
+    setTimeout(() => {
+      router.push("/login"); // ou a rota da sua tela de login
+    }, 1500);
+  }, [router, showToast]);
+
   const load = useCallback(async () => {
     try {
-      // ROTA CORRETA DO NOSSO BACKEND
       const query = search ? `?search=${encodeURIComponent(search)}` : "";
       const response = await fetch(`${API_BASE_URL}/api-integrations${query}`, {
         headers: authHeaders(),
       });
-      if (!response.ok) throw new Error();
+      
+      // INTERCEPTANDO O ERRO 401 AQUI
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Erro ${response.status}: Verifique o backend.`);
+      }
+      
       const data = await response.json();
-      setItems(data.data || []); // O backend retorna paginado { data, total... }
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
+      setItems(list); 
       setError(null);
-    } catch {
-      setError("Não foi possível carregar as APIs cadastradas.");
+    } catch (err: any) {
+      setError(err.message || "Não foi possível carregar as APIs cadastradas.");
+      setItems([]); 
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [search, handleUnauthorized]);
 
   useEffect(() => {
-    const delay = setTimeout(() => void load(), 300); // Debounce na busca
+    const delay = setTimeout(() => void load(), 300);
     return () => clearTimeout(delay);
   }, [load, search]);
 
@@ -120,6 +147,7 @@ function useApis() {
       username: item.username,
       password: "",
       token: "",
+      configuracaoExtracaoStr: item.configuracaoExtracao ? JSON.stringify(item.configuracaoExtracao, null, 2) : "{}",
     });
     setFormError(null);
     setModalOpen(true);
@@ -135,19 +163,27 @@ function useApis() {
     setSaving(true);
 
     try {
+      let parsedConfig = {};
+      try {
+        if (form.configuracaoExtracaoStr && form.configuracaoExtracaoStr.trim() !== "") {
+          parsedConfig = JSON.parse(form.configuracaoExtracaoStr);
+        }
+      } catch (e) {
+        throw new Error("O campo de Configuração de Extração deve ser um JSON válido.");
+      }
+
       const isEdit = editingId !== null;
       const payload: any = {
         name: form.name,
         description: form.description,
         host: form.host,
         username: form.username,
+        configuracaoExtracao: parsedConfig,
       };
       
-      // Só envia a senha/token se estiverem preenchidos (para não sobrescrever vazio na edição)
       if (!isEdit || form.password) payload.password = form.password;
       if (!isEdit || form.token) payload.token = form.token;
 
-      // ROTAS CORRETAS DO NOSSO BACKEND
       const response = await fetch(
         isEdit
           ? `${API_BASE_URL}/api-integrations/${editingId}`
@@ -162,12 +198,15 @@ function useApis() {
         },
       );
 
+      // INTERCEPTANDO O ERRO 401 AQUI TAMBÉM
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        // Se o backend retornar um array de erros, junta tudo com quebra de linha
-        if (Array.isArray(errorData.message)) {
-          throw new Error(errorData.message.join('\n'));
-        }
+        if (Array.isArray(errorData.message)) throw new Error(errorData.message.join('\n'));
         throw new Error(errorData.message || "Erro ao salvar");
       }
 
@@ -175,39 +214,45 @@ function useApis() {
       showToast(isEdit ? "API atualizada com sucesso!" : "API criada com sucesso!", "success");
       void load();
     } catch (err: any) {
-      setFormError(err.message || "Não foi possível salvar a API. Tente novamente.");
+      setFormError(err.message || "Não foi possível salvar a API.");
     } finally {
       setSaving(false);
     }
-  }, [editingId, form, isAdmin, load, showToast]);
+  }, [editingId, form, isAdmin, load, showToast, handleUnauthorized]);
 
   const confirmDelete = (item: ApiItem) => {
     if (!isAdmin) {
       setFormError("Apenas administradores podem excluir APIs.");
       return;
     }
-    setDeleteItem(item); // Abre o modal de exclusão
+    setDeleteItem(item);
   };
 
   const executeDelete = useCallback(async () => {
     if (!deleteItem) return;
 
     try {
-      // ROTA CORRETA DO NOSSO BACKEND
       const response = await fetch(`${API_BASE_URL}/api-integrations/${deleteItem.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
+
+      // INTERCEPTANDO O ERRO 401 AQUI TAMBÉM
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
       if (!response.ok) throw new Error();
       
-      setDeleteItem(null); // Fecha o modal
+      setDeleteItem(null);
       showToast("API excluída com sucesso!", "success");
       void load();
     } catch {
       setDeleteItem(null);
       showToast("Erro ao excluir a API.", "error");
     }
-  }, [deleteItem, load, showToast]);
+  }, [deleteItem, load, showToast, handleUnauthorized]);
 
   return {
     items, loading, error, search, setSearch, modalOpen, setModalOpen, editingId, form, saving, formError,
@@ -231,30 +276,20 @@ export default function ApisPage() {
     );
   }
 
-  if (error) {
-    return (
-      <div className="m-6 rounded-lg border border-[#E53E3E]/30 bg-[#E53E3E]/10 p-4 text-sm text-[#E53E3E]">
-        {error}
-      </div>
-    );
-  }
-
   const isEdit = editingId !== null;
 
   return (
     <section className="p-6 max-w-7xl mx-auto">
-      {/* COMPONENTE DE TOAST */}
       {toast && (
         <div className={`fixed top-4 right-4 z-[100] flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg transition-all animate-in slide-in-from-top-2 ${toast.type === "success" ? "bg-green-600" : "bg-red-600"}`}>
           {toast.type === "success" ? "✅" : "❌"} {toast.message}
         </div>
       )}
 
-      {/* Header da Página */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#191A1C] tracking-tight">APIs</h1>
-          <p className="text-sm text-[#6B7280] mt-0.5">Cadastro e manutenção das integrações de API.</p>
+          <h1 className="text-xl font-bold text-[#191A1C] tracking-tight">Integrações / APIs</h1>
+          <p className="text-sm text-[#6B7280] mt-0.5">Cadastro e manutenção das APIs dos ERPs.</p>
         </div>
 
         {isAdmin && (
@@ -264,28 +299,31 @@ export default function ApisPage() {
         )}
       </div>
 
-      {/* Barra de Pesquisa */}
       <div className="mb-6">
         <input
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por nome, descrição, host ou usuário..."
+          placeholder="Buscar por nome, descrição..."
           className="w-full max-w-md rounded-lg border border-[#E2E4E7] bg-white px-3.5 py-2.5 text-sm text-[#191A1C] placeholder:text-[#9A9B9E] transition focus:border-[#1A6EE8] focus:outline-none focus:ring-2 focus:ring-[#1A6EE8]/20 shadow-xs"
         />
       </div>
 
-      {/* Cartão contendo a Tabela */}
+      {error && (
+        <div className="mb-4 rounded-lg border border-[#E53E3E]/30 bg-[#E53E3E]/10 p-4 text-sm text-[#E53E3E]">
+          {error}
+        </div>
+      )}
+
       <div className="rounded-xl border border-[#E2E4E7] bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#E2E4E7] bg-[#F9FAFB]">
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Nome</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Host</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Usuário</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Última alteração</th>
-                <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Ações</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase">Nome</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase">Host</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase">Usuário</th>
+                <th className="px-5 py-3.5 text-right text-xs font-semibold text-[#6B7280] uppercase">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E4E7]">
@@ -297,10 +335,6 @@ export default function ApisPage() {
                   </td>
                   <td className="px-5 py-4 text-xs font-mono text-[#6B7280]">{item.host}</td>
                   <td className="px-5 py-4 text-sm text-[#6B7280]">{item.username || "-"}</td>
-                  <td className="px-5 py-4 text-sm text-[#6B7280]">
-                    <p className="font-medium text-[#191A1C]">{item.lastModifiedBy || "-"}</p>
-                    <p className="text-xs text-[#9A9B9E]">{new Date(item.updatedAt).toLocaleString("pt-BR")}</p>
-                  </td>
                   <td className="px-5 py-4 text-right space-x-3">
                     {isAdmin && (
                       <>
@@ -311,9 +345,9 @@ export default function ApisPage() {
                   </td>
                 </tr>
               ))}
-              {items.length === 0 && (
+              {items.length === 0 && !error && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-sm text-[#6B7280]">Nenhuma API encontrada.</td>
+                  <td colSpan={4} className="px-6 py-12 text-center text-sm text-[#6B7280]">Nenhuma API encontrada.</td>
                 </tr>
               )}
             </tbody>
@@ -321,7 +355,6 @@ export default function ApisPage() {
         </div>
       </div>
 
-      {/* MODAL DE CRIAR/EDITAR API */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#191A1C]/50 backdrop-blur-xs" onClick={() => setModalOpen(false)} />
@@ -339,7 +372,7 @@ export default function ApisPage() {
                     <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280]">{field.label}</label>
                     <input
                       type={secret ? "password" : "text"}
-                      value={form[field.key]}
+                      value={form[field.key] || ""}
                       onChange={(e) => handleFieldChange(field.key, e.target.value)}
                       placeholder={secret && isEdit ? "Deixe em branco para manter" : field.placeholder}
                       className={inputClass}
@@ -347,12 +380,20 @@ export default function ApisPage() {
                   </div>
                 );
               })}
-                {formError && (
-                  <div className="rounded-lg border border-[#E53E3E]/30 bg-[#E53E3E]/10 px-3.5 py-2.5 text-sm text-[#E53E3E] whitespace-pre-line">
-                    {formError}
-                  </div>
-)}
+              
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Configuração de Extração (JSON)</label>
+                <textarea
+                  value={form.configuracaoExtracaoStr}
+                  onChange={(e) => handleFieldChange("configuracaoExtracaoStr", e.target.value)}
+                  rows={4}
+                  className="mt-1.5 w-full rounded-lg border border-[#E2E4E7] bg-gray-50 px-3.5 py-2.5 text-sm font-mono text-[#191A1C] focus:border-[#1A6EE8] focus:outline-none"
+                  placeholder='{ "idConsulta": "123", "parametros": {} }'
+                />
               </div>
+
+              {formError && <div className="rounded-lg border border-[#E53E3E]/30 bg-[#E53E3E]/10 px-3.5 py-2.5 text-sm text-[#E53E3E] whitespace-pre-line">{formError}</div>}
+            </div>
 
             <div className="border-t border-[#E2E4E7] px-6 py-4 bg-[#F9FAFB] flex items-center justify-end gap-3">
               <button onClick={() => setModalOpen(false)} className="rounded-lg border border-[#E2E4E7] bg-white px-4 py-2.5 text-sm font-medium hover:bg-[#F0F4F8]">Cancelar</button>
@@ -364,7 +405,6 @@ export default function ApisPage() {
         </div>
       )}
 
-      {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
       {deleteItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#191A1C]/50 backdrop-blur-xs" onClick={() => setDeleteItem(null)} />
