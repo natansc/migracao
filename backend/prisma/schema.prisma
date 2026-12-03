@@ -57,6 +57,14 @@ model ApiIntegrationUser {
 }
 
 
+model ContaPagarStaging {
+  id             Int      @id @default(autoincrement())
+  origem         String   // "UAU" ou "SIENGE"
+  dadosBrutos    Json     
+  status         String   @default("PENDENTE")
+  createdAt      DateTime @default(now())
+}
+
 model ContaPagar {
   id                 Int      @id @default(autoincrement())
   origem             String   // "UAU", "SIENGE" ou "MANUAL"
@@ -74,27 +82,4 @@ model ContaPagar {
   
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
-}
-
-model LoteExtracao {
-  id           String   @id @default(uuid())
-  origem       String   // Ex: "UAU"
-  dataHora     DateTime @default(now())
-  status       String   @default("PENDENTE") // PENDENTE, PROCESSADO, ERRO
-  totalRecords Int      @default(0)
-  
-  // Relacionamento com os dados brutos
-  registros    ContaPagarStaging[]
-}
-
-model ContaPagarStaging {
-  id           String   @id @default(uuid())
-  dadosBrutos  Json
-  status       String   @default("PENDENTE")
-  
-  // Novo relacionamento
-  loteId       String
-  lote         LoteExtracao @relation(fields: [loteId], references: [id])
-  
-  createdAt    DateTime @default(now())
 }

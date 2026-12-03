@@ -14,16 +14,9 @@ type ContaOficial = {
   status: string;
 };
 
-type LoteExtracao = {
-  id: string;
+type StagingItem = {
+  id: number;
   origem: string;
-  dataHora: string;
-  status: string;
-  totalRecords: number;
-};
-
-type RegistroStaging = {
-  id: string;
   dadosBrutos: any;
   status: string;
   createdAt: string;
@@ -56,7 +49,7 @@ export default function ContasPagarPage() {
   }, []);
 
   // ==========================================
-  // ESTADOS DA ABA 1: TÍTULOS OFICIAIS (INTACTO)
+  // ESTADOS DA ABA 1: TÍTULOS OFICIAIS
   // ==========================================
   const [contas, setContas] = useState<ContaOficial[]>([]);
   
@@ -72,20 +65,16 @@ export default function ContasPagarPage() {
   }, [showToast]);
 
   // ==========================================
-  // ESTADOS DA ABA 2: EXTRAÇÃO E LOTES (ATUALIZADO)
+  // ESTADOS DA ABA 2: EXTRAÇÃO E STAGING
   // ==========================================
   const [integrations, setIntegrations] = useState<ApiIntegration[]>([]);
-  const [lotes, setLotes] = useState<LoteExtracao[]>([]);
+  const [staging, setStaging] = useState<StagingItem[]>([]);
   
   const [selectedIntegrationId, setSelectedIntegrationId] = useState<string>("");
   const [extracting, setExtracting] = useState<boolean>(false);
+  const [selectedItem, setSelectedItem] = useState<StagingItem | null>(null);
 
-  // Filtro de Lote e Grid
-  const [selectedLoteId, setSelectedLoteId] = useState<string>("");
-  const [registrosLote, setRegistrosLote] = useState<RegistroStaging[]>([]);
-  const [loadingRegistros, setLoadingRegistros] = useState<boolean>(false);
-
-  // Modal de Configuração (INTACTO)
+  // Modal de Configuração
   const [configModalOpen, setConfigModalOpen] = useState(false);
   const [configData, setConfigData] = useState({ idConsulta: "", parametros: "{}" });
 
@@ -93,8 +82,16 @@ export default function ContasPagarPage() {
     try {
       const res = await fetch(`${API_BASE_URL}/api-integrations`, { headers: authHeaders() });
       if (!res.ok) throw new Error("Erro na requisição");
+      
       const data = await res.json();
-      const integrationsArray = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
+      
+      // BLINDAGEM: Garante que o estado será sempre um array
+      const integrationsArray = Array.isArray(data) 
+        ? data 
+        : Array.isArray(data?.data) 
+          ? data.data 
+          : [];
+
       setIntegrations(integrationsArray);
     } catch (error) {
       showToast("Erro ao carregar integrações.", "error");
@@ -102,39 +99,23 @@ export default function ContasPagarPage() {
     }
   }, [showToast]);
 
-  // Busca os Lotes em vez do Staging solto
-  const loadLotes = useCallback(async () => {
+  const loadStaging = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/extracao/lotes`, { headers: authHeaders() });
+      const res = await fetch(`${API_BASE_URL}/extracao/staging`, { headers: authHeaders() });
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setLotes(Array.isArray(data) ? data : (data.data || []));
+      setStaging(Array.isArray(data) ? data : (data.data || []));
     } catch {
-      showToast("Erro ao carregar lotes de extração.", "error");
+      showToast("Erro ao carregar dados do Staging.", "error");
     }
   }, [showToast]);
 
   // CARREGAMENTO INICIAL
   useEffect(() => {
-    Promise.all([loadContas(), loadLotes(), loadIntegrations()]).finally(() => setLoading(false));
-  }, [loadContas, loadLotes, loadIntegrations]);
+    Promise.all([loadContas(), loadStaging(), loadIntegrations()]).finally(() => setLoading(false));
+  }, [loadContas, loadStaging, loadIntegrations]);
 
-  // BUSCAR REGISTROS QUANDO UM LOTE É SELECIONADO
-  useEffect(() => {
-    if (!selectedLoteId) {
-      setRegistrosLote([]);
-      return;
-    }
-
-    setLoadingRegistros(true);
-    fetch(`${API_BASE_URL}/extracao/lotes/${selectedLoteId}/registros`, { headers: authHeaders() })
-      .then((res) => res.json())
-      .then((data) => setRegistrosLote(Array.isArray(data) ? data : (data.data || [])))
-      .catch(() => showToast("Erro ao carregar registros do lote.", "error"))
-      .finally(() => setLoadingRegistros(false));
-  }, [selectedLoteId, showToast]);
-
-  // AÇÕES DE EXTRAÇÃO E CONFIGURAÇÃO (INTACTO / ADAPTADO)
+  // AÇÕES DE EXTRAÇÃO E CONFIGURAÇÃO
   const handleOpenConfig = () => {
     const selected = integrations.find((i) => String(i.id) === selectedIntegrationId);
     if (selected) {
@@ -188,10 +169,10 @@ export default function ContasPagarPage() {
         body: JSON.stringify({ apiIntegrationId: Number(selectedIntegrationId) }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Erro na extração");
+      if (!res.ok) throw new Error(data.message);
       
-      showToast(data.message || "Lote extraído com sucesso!", "success");
-      void loadLotes(); // Recarrega a lista de lotes
+      showToast(data.message, "success");
+      void loadStaging();
     } catch (err: any) {
       showToast(err.message || "Erro ao extrair os dados.", "error");
     } finally {
@@ -199,10 +180,23 @@ export default function ContasPagarPage() {
     }
   };
 
-  // Lógica para extrair colunas dinâmicas baseadas no JSON
-  const colunasDinamicas = registrosLote.length > 0 && registrosLote[0].dadosBrutos 
-    ? Object.keys(registrosLote[0].dadosBrutos) 
-    : [];
+  const handleApprove = async () => {
+    if (!selectedItem) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/extracao/staging/${selectedItem.id}/aprovar`, {
+        method: "PUT",
+        headers: authHeaders(),
+      });
+      if (!res.ok) throw new Error();
+      
+      showToast("Registro aprovado e enviado para o Oficial!", "success");
+      setSelectedItem(null);
+      void loadStaging();
+      void loadContas(); 
+    } catch {
+      showToast("Erro ao aprovar o registro.", "error");
+    }
+  };
 
   if (loading) return <div className="p-6 text-center text-gray-500">Carregando painel...</div>;
 
@@ -237,7 +231,7 @@ export default function ContasPagarPage() {
       </div>
 
       {/* ========================================== */}
-      {/* CONTEÚDO DA ABA 1: OFICIAL (INTACTO)       */}
+      {/* CONTEÚDO DA ABA 1: OFICIAL                 */}
       {/* ========================================== */}
       {activeTab === "oficial" && (
         <div className="animate-in fade-in">
@@ -283,7 +277,7 @@ export default function ContasPagarPage() {
       )}
 
       {/* ========================================== */}
-      {/* CONTEÚDO DA ABA 2: EXTRAÇÃO E LOTES        */}
+      {/* CONTEÚDO DA ABA 2: EXTRAÇÃO                */}
       {/* ========================================== */}
       {activeTab === "extracao" && (
         <div className="animate-in fade-in">
@@ -322,86 +316,72 @@ export default function ContasPagarPage() {
             </div>
           </div>
 
-          {/* FILTRO DE LOTE */}
-          <div className="bg-white p-4 rounded-xl border border-[#E2E4E7] shadow-sm mb-4">
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Filtrar por Lote Extraído</label>
-            <select
-              value={selectedLoteId}
-              onChange={(e) => setSelectedLoteId(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-[#1A6EE8] focus:outline-none"
-            >
-              <option value="">-- Selecione um Lote para visualizar os dados --</option>
-              {lotes.map((lote) => (
-                <option key={lote.id} value={lote.id}>
-                  {new Date(lote.dataHora).toLocaleString("pt-BR")} - {lote.origem} ({lote.totalRecords} registros)
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* GRID DE DADOS DO LOTE SELECIONADO */}
-          {selectedLoteId && (
-            <div className="rounded-xl border border-[#E2E4E7] bg-white shadow-sm overflow-hidden flex flex-col">
-              <div className="bg-[#F9FAFB] border-b px-5 py-3 flex justify-between items-center">
-                <span className="text-sm font-semibold text-gray-700">Dados do Lote</span>
-                {/* Botão para processar o lote (você precisará criar a rota no backend) */}
-                <button className="bg-green-600 text-white px-4 py-1.5 rounded-lg text-xs font-semibold hover:bg-green-700 transition-colors">
-                  ✅ Aprovar Lote Inteiro
-                </button>
-              </div>
-              
-              <div className="overflow-x-auto max-h-[60vh]">
-                {loadingRegistros ? (
-                  <div className="p-12 text-center text-gray-500">Buscando registros...</div>
-                ) : registrosLote.length === 0 ? (
-                  <div className="p-12 text-center text-gray-500">Nenhum registro encontrado neste lote.</div>
-                ) : (
-                  <table className="w-full text-left border-collapse">
-                    <thead className="sticky top-0 bg-[#F9FAFB] shadow-sm z-10">
-                      <tr className="border-b border-[#E2E4E7]">
-                        {/* Colunas Dinâmicas baseadas no JSON */}
-                        {colunasDinamicas.map((coluna) => (
-                          <th key={coluna} className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase whitespace-nowrap">
-                            {coluna}
-                          </th>
-                        ))}
-                        <th className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E4E7]">
-                      {registrosLote.map((reg) => (
-                        <tr key={reg.id} className="hover:bg-[#F9FAFB]/60 transition-colors">
-                          {/* Renderização dos dados brutos do JSON */}
-                          {colunasDinamicas.map((coluna) => {
-                            const valor = reg.dadosBrutos[coluna];
-                            const texto = typeof valor === 'object' && valor !== null 
-                              ? JSON.stringify(valor) 
-                              : String(valor ?? '');
-
-                            return (
-                              <td key={coluna} className="px-5 py-4 text-sm text-[#191A1C] whitespace-nowrap">
-                                {texto}
-                              </td>
-                            );
-                          })}
-                          <td className="px-5 py-4 text-right">
-                            <span className={`px-2 py-1 rounded text-xs font-bold ${reg.status === 'PENDENTE' ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}`}>
-                              {reg.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          {/* Tabela de Staging */}
+          <div className="rounded-xl border border-[#E2E4E7] bg-white shadow-sm overflow-hidden">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#E2E4E7] bg-[#F9FAFB]">
+                  <th className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase">Origem</th>
+                  <th className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase">Data da Extração</th>
+                  <th className="px-5 py-3.5 text-xs font-semibold text-[#6B7280] uppercase">Status</th>
+                  <th className="px-5 py-3.5 text-right text-xs font-semibold text-[#6B7280] uppercase">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E4E7]">
+                {staging.map((item) => (
+                  <tr key={item.id} className="hover:bg-[#F9FAFB]/60 transition-colors">
+                    <td className="px-5 py-4">
+                      <span className={`px-2 py-1 rounded text-xs font-bold ${item.origem === 'UAU' ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800'}`}>
+                        {item.origem}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-sm text-[#6B7280]">{new Date(item.createdAt).toLocaleString("pt-BR")}</td>
+                    <td className="px-5 py-4 text-sm font-medium">
+                      <span className={item.status === 'PENDENTE' ? 'text-orange-500' : 'text-green-600'}>{item.status}</span>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      {item.status === 'PENDENTE' && (
+                        <button onClick={() => setSelectedItem(item)} className="text-sm font-medium text-[#1A6EE8] hover:underline">Analisar Dados</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {staging.length === 0 && (
+                  <tr><td colSpan={4} className="px-6 py-12 text-center text-sm text-gray-500">Nenhum dado extraído pendente.</td></tr>
                 )}
-              </div>
-            </div>
-          )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {/* ========================================== */}
-      {/* MODAL 2: CONFIGURAÇÃO DE PARÂMETROS (INTACTO)*/}
+      {/* MODAL 1: ANÁLISE DE DADOS (STAGING)        */}
+      {/* ========================================== */}
+      {selectedItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-[#191A1C]/50 backdrop-blur-xs" onClick={() => setSelectedItem(null)} />
+          <div className="relative z-50 w-full max-w-3xl rounded-xl bg-white shadow-2xl overflow-hidden border border-[#E2E4E7] flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between border-b px-6 py-4 bg-[#F9FAFB]">
+              <h2 className="text-base font-bold text-[#191A1C]">Analisar Origem: {selectedItem.origem}</h2>
+              <button onClick={() => setSelectedItem(null)} className="text-gray-500 hover:text-black">✕</button>
+            </div>
+            <div className="p-6 overflow-y-auto bg-gray-900 text-green-400 font-mono text-sm">
+              <pre>{JSON.stringify(selectedItem.dadosBrutos, null, 2)}</pre>
+            </div>
+            <div className="border-t px-6 py-4 bg-[#F9FAFB] flex items-center justify-between">
+              <p className="text-sm text-gray-500">Deseja transformar esses dados e enviar para Oficial?</p>
+              <div className="flex gap-3">
+                <button onClick={() => setSelectedItem(null)} className="px-4 py-2 text-sm font-medium border rounded-lg hover:bg-gray-100">Cancelar</button>
+                <button onClick={handleApprove} className="px-4 py-2 text-sm font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700">Aprovar Título</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================== */}
+      {/* MODAL 2: CONFIGURAÇÃO DE PARÂMETROS        */}
       {/* ========================================== */}
       {configModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

@@ -1,28 +1,35 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, UseGuards, Body, Put, Param } from '@nestjs/common';
 import { ExtracaoService } from './extracao.service';
-// Se você usa autenticação (JWT), descomente a linha abaixo e coloque o Guard
-// import { AuthGuard } from '@nestjs/passport'; 
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ExtrairUauDto } from './dto/extrair-uau.dto'; // <-- Importa o DTO
 
 @Controller('extracao')
-// @UseGuards(AuthGuard('jwt')) // Descomente se sua API for protegida
+@UseGuards(JwtAuthGuard)
 export class ExtracaoController {
   constructor(private readonly extracaoService: ExtracaoService) {}
 
+  @Post('uau')
+  async dispararUau(@Body() extrairUauDto: ExtrairUauDto) {
+    return this.extracaoService.extrairDoUau(extrairUauDto); // <-- Repassa o DTO
+  }
+
+  @Post('sienge')
+  async dispararSienge() {
+    return this.extracaoService.extrairDoSienge();
+  }
+
+  @Get('staging')
+  async listarStaging() {
+    return this.extracaoService.listarStaging();
+  }
+    // Adicione no ExtracaoController:
+  @Put('staging/:id/aprovar')
+  async aprovar(@Param('id') id: string) {
+    return this.extracaoService.aprovarRegistro(Number(id));
+  }
+    // Rota genérica que vai receber o ID da Integração escolhida
   @Post('executar')
-  async executar(@Body('apiIntegrationId') apiIntegrationId: number) {
-    // Repassa o ID (número) para o service
-    return this.extracaoService.executarExtracao(apiIntegrationId);
-  }
-
-  // Rota que o Frontend chama para preencher o Dropdown de Lotes
-  @Get('lotes')
-  async getLotes() {
-    return this.extracaoService.listarLotes();
-  }
-
-  // Rota que o Frontend chama quando seleciona um Lote na tela
-  @Get('lotes/:id/registros')
-  async getRegistrosDoLote(@Param('id') loteId: string) {
-    return this.extracaoService.listarRegistrosPorLote(loteId);
+  async executar(@Body() body: { apiIntegrationId: number }) {
+    return this.extracaoService.executarExtracao(body.apiIntegrationId);
   }
 }
