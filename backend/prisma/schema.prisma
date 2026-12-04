@@ -56,14 +56,28 @@ model ApiIntegrationUser {
   
 }
 
+model LoteExtracao {
+  id           String   @id @default(uuid())
+  origem       String
+  dataHora     DateTime @default(now())
+  status       String   @default("PENDENTE")
+  totalRecords Int      @default(0)
+  
+  registros    ContaPagarStaging[]
+}
 
 model ContaPagarStaging {
-  id             Int      @id @default(autoincrement())
-  origem         String   // "UAU" ou "SIENGE"
-  dadosBrutos    Json     
-  status         String   @default("PENDENTE")
-  createdAt      DateTime @default(now())
+  id           Int      @id @default(autoincrement())
+  origem       String
+  dadosBrutos  Json
+  status       String   @default("PENDENTE")
+  createdAt    DateTime @default(now())
+
+  loteId       String? 
+  // O onDelete: Cascade é a mágica aqui
+  lote         LoteExtracao? @relation(fields: [loteId], references: [id], onDelete: Cascade) 
 }
+
 
 model ContaPagar {
   id                 Int      @id @default(autoincrement())

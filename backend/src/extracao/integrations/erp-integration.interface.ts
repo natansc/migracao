@@ -1,8 +1,6 @@
 export interface ErpIntegration {
-  // Cada integração deve saber se autenticar e retornar o token/header
-  autenticar(): Promise<any>; 
+  // O '?' no config resolve o erro. Ele indica que o parâmetro é opcional.
+  autenticar(config?: any): Promise<any>;
   
-  // E deve saber buscar as contas a pagar e retornar um array de dados brutos
-  buscarContasAPagar(idConsulta?: string, parametros?: any): Promise<any[]>;
-
+  buscarContasAPagar(configDaApi: any, idConsultaDto?: string, parametrosDto?: any): Promise<any[]>;
 }

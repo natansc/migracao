@@ -13,8 +13,12 @@ export class ExtracaoService {
   ) {}
 
   async extrairDoUau(dto: ExtrairUauDto) {
-    // Passa o ID e os parâmetros recebidos do Frontend
-    const dados = await this.uauIntegration.buscarContasAPagar(dto.idConsulta, dto.parametros);
+    const config = await this.prisma.apiIntegration.findFirst({
+      where: { name: { contains: 'UAU', mode: 'insensitive' } }
+    });
+    if (!config) throw new NotFoundException('Integração UAU não encontrada.');
+
+    const dados = await this.uauIntegration.buscarContasAPagar(config, dto.idConsulta, dto.parametros);
     
     const registros = dados.map(linha => ({
       origem: 'UAU',
@@ -45,15 +49,14 @@ export class ExtracaoService {
     });
   }
 
-    // Adicione dentro do ExtracaoService:
   async aprovarRegistro(id: number) {
+    // ... (mantenha o seu código de aprovação original aqui, está intacto)
     const staging = await this.prisma.contaPagarStaging.findUnique({ where: { id } });
     if (!staging) throw new Error('Registro não encontrado.');
 
     const dados = staging.dadosBrutos as any;
     let contaOficial;
 
-    // MÁGICA: Transforma o JSON bruto no padrão oficial baseado na origem
     if (staging.origem === 'UAU') {
       contaOficial = {
         origem: 'UAU',
@@ -68,7 +71,6 @@ export class ExtracaoService {
         detalhesOrigem: dados,
       };
     } else {
-      // Padrão Sienge
       contaOficial = {
         origem: 'SIENGE',
         chaveOrigem: String(dados.id),
@@ -78,12 +80,11 @@ export class ExtracaoService {
         valor: Number(dados.totalInvoiceAmount || 0),
         dataVencimento: new Date(dados.dueDate || new Date()),
         dataEmissao: dados.issueDate ? new Date(dados.issueDate) : null,
-        status: 'A Pagar', // Sienge sempre A Pagar
+        status: 'A Pagar', 
         detalhesOrigem: dados,
       };
     }
 
-    // Salva na tabela oficial e atualiza o Staging
     await this.prisma.$transaction([
       this.prisma.contaPagar.create({ data: contaOficial }),
       this.prisma.contaPagarStaging.update({
@@ -95,38 +96,91 @@ export class ExtracaoService {
     return { message: 'Registro aprovado e enviado para Contas a Pagar!' };
   }
   
-  // Adicione dentro do ExtracaoService:
-   async executarExtracao(apiIntegrationId: number) {
-    // 1. Busca a integração no banco para saber se é UAU ou Sienge
+  async executarExtracao(apiIntegrationId: number) {
     const integration = await this.prisma.apiIntegration.findUnique({
       where: { id: apiIntegrationId },
     });
 
     if (!integration) throw new NotFoundException('API não encontrada.');
 
-    // 2. Descobre qual Adapter usar baseado no nome da API cadastrada
     const nomeErp = integration.name.toUpperCase();
-    let dados: any[] = [];
 
-    if (nomeErp.includes('UAU')) {
-      // Passa a config salva no banco
-      const config = integration.configuracaoExtracao as any;
-      dados = await this.uauIntegration.buscarContasAPagar(config?.idConsulta, config?.parametros);
-    } else if (nomeErp.includes('SIENGE')) {
-      dados = await this.siengeIntegration.buscarContasAPagar();
-    } else {
-      throw new BadRequestException('ERP não suportado para extração automática.');
+    const lote = await this.prisma.loteExtracao.create({
+      data: {
+        origem: nomeErp.includes('UAU') ? 'UAU' : 'SIENGE',
+        status: 'PENDENTE',
+      },
+    });
+
+    try {
+      let dados: any[] = [];
+
+      if (nomeErp.includes('UAU')) {
+        const config = integration.configuracaoExtracao as any;
+        dados = await this.uauIntegration.buscarContasAPagar(
+          integration, 
+          config?.idConsulta, 
+          config?.parametros
+        );
+      } else if (nomeErp.includes('SIENGE')) {
+        dados = await this.siengeIntegration.buscarContasAPagar();
+      } else {
+        throw new BadRequestException('ERP não suportado para extração automática.');
+      }
+
+      const registros = dados.map((linha) => ({
+        origem: nomeErp.includes('UAU') ? 'UAU' : 'SIENGE',
+        dadosBrutos: linha,
+        status: 'PENDENTE',
+        loteId: lote.id, // <--- Vinculando ao lote
+      }));
+
+      if (registros.length > 0) {
+        await this.prisma.contaPagarStaging.createMany({ data: registros });
+      }
+
+      const loteAtualizado = await this.prisma.loteExtracao.update({
+        where: { id: lote.id },
+        data: { 
+          totalRecords: registros.length,
+          status: 'AGUARDANDO_ANALISE',
+        },
+      });
+
+      return { 
+        message: `${registros.length} registros importados com sucesso!`,
+        lote: loteAtualizado
+      };
+
+    } catch (error) {
+      await this.prisma.loteExtracao.update({
+        where: { id: lote.id },
+        data: { status: 'ERRO' },
+      });
+      throw error;
     }
+  }
 
-    // 3. Salva no Staging
-    const registros = dados.map((linha) => ({
-      origem: nomeErp.includes('UAU') ? 'UAU' : 'SIENGE',
-      dadosBrutos: linha,
-      status: 'PENDENTE',
-    }));
+  async listarLotes() {
+    return this.prisma.loteExtracao.findMany({
+      orderBy: { dataHora: 'desc' },
+    });
+  }
 
-    await this.prisma.contaPagarStaging.createMany({ data: registros });
+  async listarRegistrosPorLote(loteId: string) {
+    console.log(`[DEBUG] Buscando registros para o loteId: ${loteId}`);
+    const resultado = await this.prisma.contaPagarStaging.findMany({
+      where: { loteId },
+      orderBy: { createdAt: 'asc' },
+    });
+    console.log(`[DEBUG] Encontrados ${resultado.length} registros.`);
+    return resultado;
+  }
 
-    return { message: `${registros.length} registros importados com sucesso!` };
+  // NOVO MÉTODO: DELETAR LOTE
+  async deletarLote(loteId: string) {
+    return this.prisma.loteExtracao.delete({
+      where: { id: loteId },
+    });
   }
 }
