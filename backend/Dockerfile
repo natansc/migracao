@@ -14,7 +14,7 @@ RUN npm run build
 
 # Estágio 2: Produção
 FROM node:20-slim AS production
-RUN apt-get update && apt-get install -y openssl
+RUN apt-get update && apt-get install -y openssl python3 make g++
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev --legacy-peer-deps
