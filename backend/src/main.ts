@@ -15,7 +15,7 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: 'http://localhost:3000', // Permite apenas o frontend
+    origin: ['http://localhost:3000', 'http://172.16.20.9', 'http://172.16.20.9:8080'], 
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     allowedHeaders: ['Content-Type', 'Authorization'],

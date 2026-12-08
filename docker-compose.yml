@@ -19,6 +19,8 @@ services:
   app-frontend:
     build:
       context: ./frontend
+      args:
+        - NEXT_PUBLIC_API_URL=http://172.16.20.9:3001
     ports:
       - "8080:80" # Removido o 127.0.0.1
     restart: unless-stopped
