@@ -20,8 +20,8 @@ COPY package*.json ./
 RUN npm ci --omit=dev --legacy-peer-deps
 
 # A MÁGICA ACONTECE AQUI: Copia o Prisma Client já gerado do estágio anterior
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+#COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+#COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
 # Copia o código compilado
 COPY --from=builder /app/dist ./dist
