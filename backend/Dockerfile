@@ -5,7 +5,7 @@ FROM node:20-slim AS builder
 RUN apt-get update && apt-get install -y python3 make g++ openssl
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --legacy-peer-deps
 COPY . .
 # Gera o Prisma Client
 RUN npx prisma generate
