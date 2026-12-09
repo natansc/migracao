@@ -1,5 +1,5 @@
 # Estágio 1: Build
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 RUN apt-get update && apt-get install -y python3 make g++ openssl
 WORKDIR /app
 COPY package*.json ./
@@ -12,7 +12,7 @@ RUN npx prisma generate
 RUN npm run build
 
 # Estágio 2: Produção
-FROM node:20-slim AS production
+FROM node:22-slim AS production
 RUN apt-get update && apt-get install -y openssl python3 make g++
 WORKDIR /app
 COPY package*.json ./
