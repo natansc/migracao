@@ -10,9 +10,9 @@ services:
     environment:
       - PORT=3001
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://migracao:Sup%402022@172.16.20.9:5432/migracao?schema=public
-      - CRYPTO_KEY=4a6f686e446f65497348657265466f724578616d706c6531323334353637383930
-      - JWT_SECRET=development-secret
+      - DATABASE_URL="postgresql://migracao:Sup%402022@172.16.20.9:5432/migracao?schema=public"
+      - CRYPTO_KEY="4a6f686e446f65497348657265466f724578616d706c6531323334353637383930"
+      - JWT_SECRET="development-secret"
     networks:
       - app-network
 

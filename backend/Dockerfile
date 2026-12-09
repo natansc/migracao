@@ -1,5 +1,3 @@
-# backend/Dockerfile
-
 # Estágio 1: Build
 FROM node:20-slim AS builder
 RUN apt-get update && apt-get install -y python3 make g++ openssl
@@ -7,9 +5,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --legacy-peer-deps
 COPY . .
-# Gera o Prisma Client
 RUN npx prisma generate
-# Compila o NestJS
 RUN npm run build
 
 # Estágio 2: Produção
@@ -19,12 +15,15 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev --legacy-peer-deps
 
-# A MÁGICA ACONTECE AQUI: Copia o Prisma Client já gerado do estágio anterior
-#COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-#COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
-
 # Copia o código compilado
 COPY --from=builder /app/dist ./dist
+
+# AQUI: Forçando a variável para ignorar qualquer .env perdido
+ENV DATABASE_URL="postgresql://migracao:Sup%402022@172.16.20.9:5432/migracao?schema=public"
+ENV CRYPTO_KEY="4a6f686e446f65497348657265466f724578616d706c6531323334353637383930"
+ENV JWT_SECRET="development-secret"
+ENV NODE_ENV=production
+ENV PORT=3001
 
 EXPOSE 3001
 CMD ["node", "dist/main.js"]
