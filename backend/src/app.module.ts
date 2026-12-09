@@ -11,9 +11,10 @@ import { ContasPagarModule } from './contas-pagar/contas-pagar.module';
 import { ExtracaoModule } from './extracao/extracao.module';
 import { DashboardLicencasModule } from './dashboard-licencas/dashboard-licencas.module';
 
+
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true ,  ignoreEnvFile: process.env.NODE_ENV === 'production'}),
     DatabaseModule,
     UsersModule,
 
