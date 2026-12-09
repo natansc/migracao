@@ -97,3 +97,32 @@ model ContaPagar {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 }
+
+model LicencaUauHistorico {
+  id          Int      @id @default(autoincrement())
+  codigo      Int      @unique // ID original do UAU
+  estacao     String   
+  informacao  String   @db.Text // O Log completo
+  login       String?  // O usuário extraído (ex: ABL-LUZI)
+  dataHora    DateTime // Hor
+  status      Int      // LibLic
+  acao        String   // operacao
+  dataFim     DateTime? // dt_carga
+  createdAt   DateTime @default(now())
+}
+model LicencaUauUsuario {
+  login       String   @id
+  nome        String
+  grupoDesc   String
+  grupoCod    String?  // <-- MUDOU DE Int? PARA String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+model LicencaSiengeAcesso {
+  id          Int      @id @default(autoincrement())
+  login       String
+  nome        String
+  dataAcesso  DateTime
+  horaAcesso  String
+  createdAt   DateTime @default(now())
+}

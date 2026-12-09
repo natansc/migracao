@@ -9,6 +9,7 @@ import { ApiIntegrationsModule } from './api-integrations/api-integrations.modul
 import { CryptoModule } from './common/crypto/crypto.module';
 import { ContasPagarModule } from './contas-pagar/contas-pagar.module';
 import { ExtracaoModule } from './extracao/extracao.module';
+import { DashboardLicencasModule } from './dashboard-licencas/dashboard-licencas.module';
 
 @Module({
   imports: [
@@ -20,7 +21,7 @@ import { ExtracaoModule } from './extracao/extracao.module';
     CryptoModule,
     ApiIntegrationsModule,
     ContasPagarModule,
-    ExtracaoModule,
+    ExtracaoModule,DashboardLicencasModule,
     
   ],
   controllers: [AppController],
