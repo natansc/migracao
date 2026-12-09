@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --legacy-peer-deps
 COPY . .
+# APAGA O .ENV PARA NÃO IR PARA O BUILD
+RUN rm -f .env
 RUN npx prisma generate
 RUN npm run build
 
@@ -17,8 +19,12 @@ RUN npm ci --omit=dev --legacy-peer-deps
 
 # Copia o código compilado
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/prisma ./prisma
 
-# AQUI: Forçando a variável para ignorar qualquer .env perdido
+# APAGA O .ENV SE ELE EXISTIR AQUI (Só por garantia)
+RUN rm -f .env
+
+# Forçando a variável diretamente no Dockerfile
 ENV DATABASE_URL="postgresql://migracao:Sup%402022@172.16.20.9:5432/migracao?schema=public"
 ENV CRYPTO_KEY="4a6f686e446f65497348657265466f724578616d706c6531323334353637383930"
 ENV JWT_SECRET="development-secret"
