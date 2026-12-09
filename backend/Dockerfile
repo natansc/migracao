@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --legacy-peer-deps
 COPY . .
+# Copia o config do Prisma
+COPY prisma7.config.ts ./ 
 RUN rm -f .env
 RUN npx prisma generate
 RUN npm run build
@@ -18,6 +20,9 @@ RUN npm ci --omit=dev --legacy-peer-deps
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/prisma7.config.ts ./
+# Copia o client gerado
+COPY --from=builder /app/src/generated ./src/generated
 
 RUN rm -f .env
 
