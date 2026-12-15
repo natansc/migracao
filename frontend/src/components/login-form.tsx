@@ -57,8 +57,13 @@ export function LoginForm() {
       router.push("/dashboard");
       router.refresh();
     } catch (error: any) {
-      // O erro cai aqui e é exibido na tela de forma amigável
-      setError(error?.message || "Não foi possível conectar ao servidor.");
+      // Verifica se é o erro nativo de falha de rede (Failed to fetch)
+      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+        setError("Servidor indisponível ou sem conexão com o banco de dados. Tente novamente em instantes.");
+      } else {
+        // Erros normais de validação (senha errada, etc)
+        setError(error?.message || "Não foi possível conectar ao servidor.");
+      }
     } finally {
       setLoading(false);
     }

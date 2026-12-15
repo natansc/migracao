@@ -126,4 +126,6 @@ model LicencaSiengeAcesso {
   dataAcesso  DateTime
   horaAcesso  String
   createdAt   DateTime @default(now())
+
+  @@unique([login, dataAcesso, horaAcesso]) 
 }

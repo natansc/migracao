@@ -21,7 +21,10 @@ export class DashboardLicencasService {
       user: process.env.UAU_DB_USER || 'natan.souza',
       password: process.env.UAU_DB_PASSWORD || 'Nkil+o_x]9G7|\\u vh&__4v+w',
       database: databaseName, 
-      options: { encrypt: true, trustServerCertificate: true },
+      options: { 
+        encrypt: true, 
+        trustServerCertificate: true
+      },
       pool: { max: 10, min: 0, idleTimeoutMillis: 30000 }
     };
   }
@@ -67,27 +70,55 @@ export class DashboardLicencasService {
       const pool = await sql.connect(this.getSqlConfig(dbName));
       
       let whereClause = '';
+      let orderClause = 'ORDER BY id ASC';
+
       if (!full) {
         const lastRecord = await this.prisma.licencaUauHistorico.findFirst({
           orderBy: { codigo: 'desc' }, select: { codigo: true }
         });
         if (lastRecord) whereClause = `WHERE id > ${lastRecord.codigo}`;
+      } else {
+        orderClause = 'ORDER BY id DESC';
+        this.logger.log('Limpando histórico antigo do banco local...');
+        await this.prisma.licencaUauHistorico.deleteMany();
       }
 
       this.logger.log(`Buscando histórico UAU (Carga Full: ${full})...`);
       
       const result = await pool.request().query(`
-        SELECT TOP 10000 id, Term, Log, Hor, LibLic, operacao, dt_carga
-        FROM Ctrlic_hist ${whereClause} ORDER BY id ASC
+        SELECT  top 100000
+          id, 
+          Term, 
+          Log, 
+          CONVERT(varchar(19), Hor, 120) as Hor_str, 
+          LibLic, 
+          operacao, 
+          CONVERT(varchar(19), dt_carga, 120) as dt_carga_str
+        FROM Ctrlic_hist ${whereClause} ${orderClause}
       `);
 
       const records = result.recordset.map(r => {
         const loginExtraido = r.Log ? r.Log.split('_')[0] : null;
+        
+        let dataHora = new Date();
+        if (r.Hor_str) {
+          dataHora = new Date(r.Hor_str.replace(' ', 'T') + 'Z');
+        }
+
+        let dataFim = null;
+        if (r.dt_carga_str) {
+          dataFim = new Date(r.dt_carga_str.replace(' ', 'T') + 'Z');
+        }
+
         return {
-          codigo: r.id, estacao: r.Term || '', informacao: r.Log || '',
-          login: loginExtraido, dataHora: r.Hor ? new Date(r.Hor) : new Date(),
-          status: r.LibLic || 0, acao: r.operacao || '',
-          dataFim: r.dt_carga ? new Date(r.dt_carga) : null,
+          codigo: r.id, 
+          estacao: r.Term || '', 
+          informacao: r.Log || '',
+          login: loginExtraido, 
+          dataHora,
+          status: r.LibLic || 0, 
+          acao: r.operacao || '',
+          dataFim,
         };
       });
 
@@ -132,84 +163,120 @@ export class DashboardLicencasService {
     }
   }
 
-  async getDashboardData() {
-    // 1. Pega o último dia com registros
-    const ultimoRegistro: any[] = await this.prisma.$queryRaw`
-      SELECT MAX(DATE("dataHora")) as ultimo_dia FROM "LicencaUauHistorico"
-    ` as any[];
-    const dataAnalise = ultimoRegistro[0]?.ultimo_dia;
+  async getDashboardData(startDate?: string, endDate?: string) {
+    const dataInicio = startDate 
+      ? new Date(`${startDate}T00:00:00.000Z`) 
+      : new Date(new Date().setUTCHours(0, 0, 0, 0));
+      
+    const dataFim = endDate 
+      ? new Date(`${endDate}T23:59:59.999Z`) 
+      : new Date(new Date().setUTCHours(23, 59, 59, 999));
 
-    // 2. Achar a HORA de PICO do dia (Seguindo a lógica do Power BI DAX)
-    // Agrupa por HORA INTEIRA (date_trunc('hour')) e conta usuários distintos
+    // 1. Achar a HORA de PICO no período
     const picoRaw: any[] = await this.prisma.$queryRaw`
-      SELECT date_trunc('hour', "dataHora") as hora_pico, COUNT(DISTINCT login) as qtd
+      SELECT 
+        to_char(date_trunc('hour', "dataHora"), 'DD/MM/YYYY') as data_pico,
+        to_char(date_trunc('hour', "dataHora"), 'HH24:MI') as hora_pico, 
+        COUNT(DISTINCT login)::int as qtd
       FROM "LicencaUauHistorico"
-      WHERE DATE("dataHora") = ${dataAnalise}
-      GROUP BY hora_pico
+      WHERE "dataHora" >= ${dataInicio} AND "dataHora" <= ${dataFim}
+      GROUP BY date_trunc('hour', "dataHora")
       ORDER BY qtd DESC
       LIMIT 1
     ` as any[];
     
     const picoUsuarios = Number(picoRaw[0]?.qtd || 0);
-    const horaPico = picoRaw[0]?.hora_pico || null;
+    const dataPicoStr = picoRaw[0]?.data_pico || '--/--/----';
+    const horaPicoStr = picoRaw[0]?.hora_pico || '--:--';
+    
+    // Para achar os logins, precisamos do timestamp exato
+    const picoTimestampRaw: any[] = await this.prisma.$queryRaw`
+      SELECT date_trunc('hour', "dataHora") as hora_exata
+      FROM "LicencaUauHistorico"
+      WHERE "dataHora" >= ${dataInicio} AND "dataHora" <= ${dataFim}
+      GROUP BY date_trunc('hour', "dataHora")
+      ORDER BY COUNT(DISTINCT login) DESC
+      LIMIT 1
+    ` as any[];
+    const horaExata = picoTimestampRaw[0]?.hora_exata || null;
 
-    // 3. Descobrir quem estava logado nessa hora de pico
+    // 2. Descobrir quem estava logado nessa hora de pico
     let loginsNoPico: string[] = [];
-    if (horaPico) {
+    if (horaExata) {
       const usuariosPicoRaw: any[] = await this.prisma.$queryRaw`
         SELECT DISTINCT login FROM "LicencaUauHistorico"
-        WHERE date_trunc('hour', "dataHora") = ${horaPico}
+        WHERE date_trunc('hour', "dataHora") = ${horaExata}
         AND login IS NOT NULL
       ` as any[];
       loginsNoPico = usuariosPicoRaw.map(u => u.login);
     }
 
-    // 4. Contar quantos do NEO estavam nesse pico
+    // 3. Contar quantos do NEO estavam nesse pico
     const neoNoPicoRaw = await this.prisma.licencaUauUsuario.count({
       where: { login: { in: loginsNoPico }, grupoCod: { in: this.gruposNeo } }
     });
 
     const percentualNeo = picoUsuarios > 0 ? (neoNoPicoRaw / picoUsuarios) * 100 : 0;
 
-    // 5. Sienge: Pico de acessos do último dia importado
-    const siengeUltimoDia: any[] = await this.prisma.$queryRaw`
-      SELECT MAX(DATE("dataAcesso")) as ultimo_dia FROM "LicencaSiengeAcesso"
-    ` as any[];
-    const dataSienge = siengeUltimoDia[0]?.ultimo_dia;
-    
+    // 4. Sienge do período filtrado
     const siengeAcessosDiaRaw: any[] = await this.prisma.$queryRaw`
-      SELECT COUNT(DISTINCT login) as total FROM "LicencaSiengeAcesso"
-      WHERE DATE("dataAcesso") = ${dataSienge}
+      SELECT COUNT(DISTINCT login)::int as total FROM "LicencaSiengeAcesso"
+      WHERE "dataAcesso" >= ${dataInicio} AND "dataAcesso" <= ${dataFim}
     ` as any[];
     const siengePicoDia = Number(siengeAcessosDiaRaw[0]?.total || 0);
 
     const siengeNeoRaw: any[] = await this.prisma.$queryRaw`
-      SELECT COUNT(DISTINCT login) as total FROM "LicencaSiengeAcesso"
-      WHERE DATE("dataAcesso") = ${dataSienge}
+      SELECT COUNT(DISTINCT login)::int as total FROM "LicencaSiengeAcesso"
+      WHERE "dataAcesso" >= ${dataInicio} AND "dataAcesso" <= ${dataFim}
       AND (UPPER(nome) LIKE 'NEO-%' OR UPPER(nome) LIKE 'TRINUS-%')
     ` as any[];
     const siengeNeo = Number(siengeNeoRaw[0]?.total || 0);
 
-    // 6. Gráficos de linha do tempo
+    // 5. Gráficos
     const acessosPorDiaUauRaw: any[] = await this.prisma.$queryRaw`
-      SELECT DATE("dataHora") as dia, COUNT(DISTINCT login) as total 
-      FROM "LicencaUauHistorico" GROUP BY DATE("dataHora") ORDER BY dia ASC LIMIT 15
-    ` as any[];
-
-    const acessosPorHoraUauRaw: any[] = await this.prisma.$queryRaw`
-      SELECT EXTRACT(HOUR FROM "dataHora") as hora, COUNT(DISTINCT login) as total 
+      SELECT 
+        to_char("dataHora", 'YYYY-MM-DD') as dia, 
+        COUNT(DISTINCT login)::int as total 
       FROM "LicencaUauHistorico" 
-      WHERE DATE("dataHora") = ${dataAnalise}
-      GROUP BY EXTRACT(HOUR FROM "dataHora") ORDER BY hora ASC
+      WHERE "dataHora" >= ${dataInicio} AND "dataHora" <= ${dataFim}
+      GROUP BY to_char("dataHora", 'YYYY-MM-DD') 
+      ORDER BY dia ASC
     ` as any[];
 
-    const acessosPorDiaUau = acessosPorDiaUauRaw.map(item => ({ ...item, total: Number(item.total) }));
-    const acessosPorHoraUau = acessosPorHoraUauRaw.map(item => ({ ...item, total: Number(item.total) }));
+    // Força o PostgreSQL a gerar as 24 horas, preenchendo com 0 caso não haja dados
+    const acessosPorHoraUauRaw: any[] = await this.prisma.$queryRaw`
+      SELECT 
+        h.hora,
+        COALESCE((
+          SELECT COUNT(DISTINCT login)::int 
+          FROM "LicencaUauHistorico" 
+          WHERE EXTRACT(HOUR FROM "dataHora") = h.hora
+          AND "dataHora" >= ${dataInicio} AND "dataHora" <= ${dataFim}
+        ), 0) as total
+      FROM generate_series(0, 23) AS h(hora)
+      ORDER BY h.hora ASC
+    ` as any[];
+
+    const acessosPorDiaUau = acessosPorDiaUauRaw.map(item => ({ 
+      dia: item.dia, 
+      total: Number(item.total) 
+    }));
+    
+    const acessosPorHoraUau = acessosPorHoraUauRaw.map(item => ({ 
+      hora: Number(item.hora), 
+      total: Number(item.total) 
+    }));
 
     return {
-      picoUsuarios, horaPico, neoNoPicoRaw, percentualNeo,
-      siengePicoDia, siengeNeo, dataAnalise,
-      acessosPorDiaUau, acessosPorHoraUau,
+      picoUsuarios, 
+      dataPico: dataPicoStr, 
+      horaPico: horaPicoStr, 
+      neoNoPicoRaw, 
+      percentualNeo,
+      siengePicoDia, 
+      siengeNeo,
+      acessosPorDiaUau, 
+      acessosPorHoraUau,
     };
   }
 }
