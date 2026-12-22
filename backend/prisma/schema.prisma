@@ -23,12 +23,14 @@ model ApiIntegration {
   username       String
   password       String
   token          String
+  tipoErp               String?  // UAU, SIENGE, OUTRO
   configuracaoExtracao Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   lastModifiedBy String
 
   users          ApiIntegrationUser[]
+  consultasSalvas ConsultaSalva[]
 }
 
 model User {
@@ -36,10 +38,10 @@ model User {
   username  String   @unique
   email     String?  @unique
   role      String   @default("VISUALIZACAO")
-  password  String   // Senha hash para autenticação local
+  password  String   // Senha hash para autenticaÃ§Ã£o local
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  lastLogin DateTime? // Último login para controle de sessão
+  lastLogin DateTime? // Ãšltimo login para controle de sessÃ£o
   apiIntegrations ApiIntegrationUser[]
 }
 
@@ -75,7 +77,7 @@ model ContaPagarStaging {
   createdAt    DateTime @default(now())
 
   loteId       String? 
-  // O onDelete: Cascade é a mágica aqui
+  // O onDelete: Cascade Ã© a mÃ¡gica aqui
   lote         LoteExtracao? @relation(fields: [loteId], references: [id], onDelete: Cascade) 
 }
 
@@ -104,7 +106,7 @@ model LicencaUauHistorico {
   codigo      Int      @unique // ID original do UAU
   estacao     String   
   informacao  String   @db.Text // O Log completo
-  login       String?  // O usuário extraído (ex: ABL-LUZI)
+  login       String?  // O usuÃ¡rio extraÃ­do (ex: ABL-LUZI)
   dataHora    DateTime // Hor
   status      Int      // LibLic
   acao        String   // operacao
@@ -129,3 +131,87 @@ model LicencaSiengeAcesso {
 
   @@unique([login, dataAcesso, horaAcesso]) 
 }
+model VinculoAnexoLote {
+  id                      String   @id @default(uuid())
+  origem                  String   // UAU, SIENGE, EXCEL
+  destino                 String   // UAU, SIENGE
+  apiIntegrationOrigemId  Int?
+  apiIntegrationDestinoId Int?
+  status                  String   @default("PENDENTE")
+  totalRegistros          Int      @default(0)
+  processados             Int      @default(0)
+  erros                   Int      @default(0)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  registros VinculoAnexo[]
+  logs      VinculoAnexoLog[]
+}
+
+model VinculoAnexo {
+  id              Int      @id @default(autoincrement())
+  loteId          String?
+  lote            VinculoAnexoLote? @relation(fields: [loteId], references: [id], onDelete: SetNull)
+
+  origem          String
+  destino         String
+  entidade        String   // PROCESSO, VENDA, CONTRATO, etc.
+  chaveOrigem     String
+  chaveDestino    String?
+
+  nomeArquivo     String?
+  extensao        String?
+  tamanhoBytes    Int?
+
+  tagOrigem       Json?    // dado bruto do ERP de origem
+  tagDestino      Json?    // campos calculados para o destino (apÃ³s depara)
+
+  status          String   @default("PENDENTE") // PENDENTE, BAIXADO, ENVIADO, ERRO
+  erroMsg         String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  logs            VinculoAnexoLog[]
+}
+
+model VinculoAnexoDepara {
+  id            Int      @id @default(autoincrement())
+  entidade      String   // PROCESSO, VENDA, CONTRATO, etc.
+  origem        String   // UAU, SIENGE, EXCEL
+  destino       String   // UAU, SIENGE
+  campo         String   // empresa, obra, usuario, etc.
+  valorOrigem   String
+  valorDestino  String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([entidade, origem, destino, campo, valorOrigem])
+}
+
+
+model ConsultaSalva {
+  id               Int            @id @default(autoincrement())
+  nome             String
+  apiIntegrationId Int
+  apiIntegration   ApiIntegration @relation(fields: [apiIntegrationId], references: [id], onDelete: Cascade)
+  entidade         String
+  idConsulta       String?
+  parametros       Json?
+  descricao        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+model VinculoAnexoLog {
+  id              Int      @id @default(autoincrement())
+  loteId          String?
+  lote            VinculoAnexoLote? @relation(fields: [loteId], references: [id], onDelete: SetNull)
+  vinculoAnexoId  Int?
+  vinculoAnexo    VinculoAnexo?     @relation(fields: [vinculoAnexoId], references: [id], onDelete: SetNull)
+  nivel           String   // INFO, WARN, ERROR
+  mensagem        String
+  detalhes        Json?
+  createdAt       DateTime @default(now())
+}
+
+

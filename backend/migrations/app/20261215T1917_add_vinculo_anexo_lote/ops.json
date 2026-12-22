@@ -1,0 +1,1256 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.ApiIntegration",
+    "label": "Create table \"ApiIntegration\"",
+    "summary": "Creates table \"ApiIntegration\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ApiIntegration"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ApiIntegration\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ApiIntegration\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ApiIntegration\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ApiIntegration\"",
+        "sql": "CREATE TABLE \"public\".\"ApiIntegration\" (\n  \"configuracaoExtracao\" jsonb,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text NOT NULL,\n  \"host\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"lastModifiedBy\" text NOT NULL,\n  \"name\" text NOT NULL,\n  \"password\" text NOT NULL,\n  \"tipoErp\" text,\n  \"token\" text NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"username\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ApiIntegration\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ApiIntegration\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ApiIntegration\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ApiIntegrationUser",
+    "label": "Create table \"ApiIntegrationUser\"",
+    "summary": "Creates table \"ApiIntegrationUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ApiIntegrationUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ApiIntegrationUser\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ApiIntegrationUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ApiIntegrationUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ApiIntegrationUser\"",
+        "sql": "CREATE TABLE \"public\".\"ApiIntegrationUser\" (\n  \"apiIntegrationId\" int4 NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ApiIntegrationUser\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ApiIntegrationUser\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ApiIntegrationUser\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ContaPagar",
+    "label": "Create table \"ContaPagar\"",
+    "summary": "Creates table \"ContaPagar\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ContaPagar"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ContaPagar\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContaPagar\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ContaPagar\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ContaPagar\"",
+        "sql": "CREATE TABLE \"public\".\"ContaPagar\" (\n  \"chaveOrigem\" text,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"dataEmissao\" timestamp(3),\n  \"dataVencimento\" timestamp(3) NOT NULL,\n  \"descricao\" text,\n  \"detalhesOrigem\" jsonb,\n  \"fornecedorDoc\" text,\n  \"fornecedorNome\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"origem\" text NOT NULL,\n  \"status\" text NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"valor\" numeric(10,2) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ContaPagar\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ContaPagar\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ContaPagar\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ContaPagarStaging",
+    "label": "Create table \"ContaPagarStaging\"",
+    "summary": "Creates table \"ContaPagarStaging\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ContaPagarStaging"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ContaPagarStaging\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ContaPagarStaging\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ContaPagarStaging\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ContaPagarStaging\"",
+        "sql": "CREATE TABLE \"public\".\"ContaPagarStaging\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"dadosBrutos\" jsonb NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"loteId\" text,\n  \"origem\" text NOT NULL,\n  \"status\" text DEFAULT 'PENDENTE' NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ContaPagarStaging\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ContaPagarStaging\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ContaPagarStaging\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.LicencaSiengeAcesso",
+    "label": "Create table \"LicencaSiengeAcesso\"",
+    "summary": "Creates table \"LicencaSiengeAcesso\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "LicencaSiengeAcesso"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"LicencaSiengeAcesso\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaSiengeAcesso\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"LicencaSiengeAcesso\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"LicencaSiengeAcesso\"",
+        "sql": "CREATE TABLE \"public\".\"LicencaSiengeAcesso\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"dataAcesso\" timestamp(3) NOT NULL,\n  \"horaAcesso\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"login\" text NOT NULL,\n  \"nome\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"LicencaSiengeAcesso\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaSiengeAcesso\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"LicencaSiengeAcesso\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.LicencaUauHistorico",
+    "label": "Create table \"LicencaUauHistorico\"",
+    "summary": "Creates table \"LicencaUauHistorico\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "LicencaUauHistorico"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"LicencaUauHistorico\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaUauHistorico\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"LicencaUauHistorico\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"LicencaUauHistorico\"",
+        "sql": "CREATE TABLE \"public\".\"LicencaUauHistorico\" (\n  \"acao\" text NOT NULL,\n  \"codigo\" int4 NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"dataFim\" timestamp(3),\n  \"dataHora\" timestamp(3) NOT NULL,\n  \"estacao\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"informacao\" text NOT NULL,\n  \"login\" text,\n  \"status\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"LicencaUauHistorico\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaUauHistorico\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"LicencaUauHistorico\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.LicencaUauUsuario",
+    "label": "Create table \"LicencaUauUsuario\"",
+    "summary": "Creates table \"LicencaUauUsuario\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "LicencaUauUsuario"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"LicencaUauUsuario\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaUauUsuario\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"LicencaUauUsuario\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"LicencaUauUsuario\"",
+        "sql": "CREATE TABLE \"public\".\"LicencaUauUsuario\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"grupoCod\" text,\n  \"grupoDesc\" text NOT NULL,\n  \"login\" text NOT NULL,\n  \"nome\" text NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"login\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"LicencaUauUsuario\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaUauUsuario\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"LicencaUauUsuario\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.LoteExtracao",
+    "label": "Create table \"LoteExtracao\"",
+    "summary": "Creates table \"LoteExtracao\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "LoteExtracao"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"LoteExtracao\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LoteExtracao\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"LoteExtracao\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"LoteExtracao\"",
+        "sql": "CREATE TABLE \"public\".\"LoteExtracao\" (\n  \"dataHora\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"origem\" text NOT NULL,\n  \"status\" text DEFAULT 'PENDENTE' NOT NULL,\n  \"totalRecords\" int4 DEFAULT 0 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"LoteExtracao\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"LoteExtracao\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"LoteExtracao\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.User",
+    "label": "Create table \"User\"",
+    "summary": "Creates table \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"User\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"User\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"User\"",
+        "sql": "CREATE TABLE \"public\".\"User\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"email\" text,\n  \"id\" SERIAL NOT NULL,\n  \"lastLogin\" timestamp(3),\n  \"password\" text NOT NULL,\n  \"role\" text DEFAULT 'VISUALIZACAO' NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"username\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"User\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"User\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"User\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.VinculoAnexo",
+    "label": "Create table \"VinculoAnexo\"",
+    "summary": "Creates table \"VinculoAnexo\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "VinculoAnexo"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"VinculoAnexo\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexo\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"VinculoAnexo\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"VinculoAnexo\"",
+        "sql": "CREATE TABLE \"public\".\"VinculoAnexo\" (\n  \"chaveDestino\" text,\n  \"chaveOrigem\" text NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"destino\" text NOT NULL,\n  \"entidade\" text NOT NULL,\n  \"erroMsg\" text,\n  \"extensao\" text,\n  \"id\" SERIAL NOT NULL,\n  \"loteId\" text,\n  \"nomeArquivo\" text,\n  \"origem\" text NOT NULL,\n  \"status\" text DEFAULT 'PENDENTE' NOT NULL,\n  \"tagDestino\" jsonb,\n  \"tagOrigem\" jsonb,\n  \"tamanhoBytes\" int4,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"VinculoAnexo\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexo\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"VinculoAnexo\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.VinculoAnexoDepara",
+    "label": "Create table \"VinculoAnexoDepara\"",
+    "summary": "Creates table \"VinculoAnexoDepara\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "VinculoAnexoDepara"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"VinculoAnexoDepara\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoDepara\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"VinculoAnexoDepara\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"VinculoAnexoDepara\"",
+        "sql": "CREATE TABLE \"public\".\"VinculoAnexoDepara\" (\n  \"campo\" text NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"destino\" text NOT NULL,\n  \"entidade\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"origem\" text NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"valorDestino\" text NOT NULL,\n  \"valorOrigem\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"VinculoAnexoDepara\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoDepara\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"VinculoAnexoDepara\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.VinculoAnexoLog",
+    "label": "Create table \"VinculoAnexoLog\"",
+    "summary": "Creates table \"VinculoAnexoLog\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "VinculoAnexoLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"VinculoAnexoLog\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoLog\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"VinculoAnexoLog\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"VinculoAnexoLog\"",
+        "sql": "CREATE TABLE \"public\".\"VinculoAnexoLog\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"detalhes\" jsonb,\n  \"id\" SERIAL NOT NULL,\n  \"loteId\" text,\n  \"mensagem\" text NOT NULL,\n  \"nivel\" text NOT NULL,\n  \"vinculoAnexoId\" int4,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"VinculoAnexoLog\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoLog\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"VinculoAnexoLog\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.VinculoAnexoLote",
+    "label": "Create table \"VinculoAnexoLote\"",
+    "summary": "Creates table \"VinculoAnexoLote\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "VinculoAnexoLote"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"VinculoAnexoLote\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoLote\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"VinculoAnexoLote\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"VinculoAnexoLote\"",
+        "sql": "CREATE TABLE \"public\".\"VinculoAnexoLote\" (\n  \"apiIntegrationDestinoId\" int4,\n  \"apiIntegrationOrigemId\" int4,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"destino\" text NOT NULL,\n  \"erros\" int4 DEFAULT 0 NOT NULL,\n  \"id\" text NOT NULL,\n  \"origem\" text NOT NULL,\n  \"processados\" int4 DEFAULT 0 NOT NULL,\n  \"status\" text DEFAULT 'PENDENTE' NOT NULL,\n  \"totalRegistros\" int4 DEFAULT 0 NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"VinculoAnexoLote\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoLote\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"VinculoAnexoLote\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.ApiIntegrationUser.ApiIntegrationUser_apiIntegrationId_userId_key",
+    "label": "Create index \"ApiIntegrationUser_apiIntegrationId_userId_key\" on \"ApiIntegrationUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ApiIntegrationUser_apiIntegrationId_userId_key",
+        "table": "ApiIntegrationUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ApiIntegrationUser_apiIntegrationId_userId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ApiIntegrationUser_apiIntegrationId_userId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ApiIntegrationUser_apiIntegrationId_userId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ApiIntegrationUser_apiIntegrationId_userId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"ApiIntegrationUser_apiIntegrationId_userId_key\" ON \"public\".\"ApiIntegrationUser\" (\"apiIntegrationId\", \"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ApiIntegrationUser_apiIntegrationId_userId_key\" exists on \"ApiIntegrationUser\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ApiIntegrationUser_apiIntegrationId_userId_key\"",
+          "i",
+          "I",
+          "\"public\".\"ApiIntegrationUser\"",
+          "btree",
+          "[\"apiIntegrationId\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.LicencaSiengeAcesso.LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key",
+    "label": "Create index \"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\" on \"LicencaSiengeAcesso\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key",
+        "table": "LicencaSiengeAcesso"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\"",
+        "sql": "CREATE UNIQUE INDEX \"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\" ON \"public\".\"LicencaSiengeAcesso\" (\"login\", \"dataAcesso\", \"horaAcesso\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\" exists on \"LicencaSiengeAcesso\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaSiengeAcesso_login_dataAcesso_horaAcesso_key\"",
+          "i",
+          "I",
+          "\"public\".\"LicencaSiengeAcesso\"",
+          "btree",
+          "[\"login\",\"dataAcesso\",\"horaAcesso\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.LicencaUauHistorico.LicencaUauHistorico_codigo_key",
+    "label": "Create index \"LicencaUauHistorico_codigo_key\" on \"LicencaUauHistorico\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "LicencaUauHistorico_codigo_key",
+        "table": "LicencaUauHistorico"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"LicencaUauHistorico_codigo_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaUauHistorico_codigo_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"LicencaUauHistorico_codigo_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"LicencaUauHistorico_codigo_key\"",
+        "sql": "CREATE UNIQUE INDEX \"LicencaUauHistorico_codigo_key\" ON \"public\".\"LicencaUauHistorico\" (\"codigo\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"LicencaUauHistorico_codigo_key\" exists on \"LicencaUauHistorico\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"LicencaUauHistorico_codigo_key\"",
+          "i",
+          "I",
+          "\"public\".\"LicencaUauHistorico\"",
+          "btree",
+          "[\"codigo\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.User.User_email_key",
+    "label": "Create index \"User_email_key\" on \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "User_email_key",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"User_email_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"User_email_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"User_email_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"User_email_key\"",
+        "sql": "CREATE UNIQUE INDEX \"User_email_key\" ON \"public\".\"User\" (\"email\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"User_email_key\" exists on \"User\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"User_email_key\"",
+          "i",
+          "I",
+          "\"public\".\"User\"",
+          "btree",
+          "[\"email\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.User.User_username_key",
+    "label": "Create index \"User_username_key\" on \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "User_username_key",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"User_username_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"User_username_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"User_username_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"User_username_key\"",
+        "sql": "CREATE UNIQUE INDEX \"User_username_key\" ON \"public\".\"User\" (\"username\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"User_username_key\" exists on \"User\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"User_username_key\"",
+          "i",
+          "I",
+          "\"public\".\"User\"",
+          "btree",
+          "[\"username\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.VinculoAnexoDepara.VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key",
+    "label": "Create index \"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\" on \"VinculoAnexoDepara\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key",
+        "table": "VinculoAnexoDepara"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\"",
+        "sql": "CREATE UNIQUE INDEX \"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\" ON \"public\".\"VinculoAnexoDepara\" (\"entidade\", \"origem\", \"destino\", \"campo\", \"valorOrigem\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\" exists on \"VinculoAnexoDepara\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"VinculoAnexoDepara_entidade_origem_destino_campo_valorOrige_key\"",
+          "i",
+          "I",
+          "\"public\".\"VinculoAnexoDepara\"",
+          "btree",
+          "[\"entidade\",\"origem\",\"destino\",\"campo\",\"valorOrigem\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ApiIntegrationUser.ApiIntegrationUser_apiIntegrationId_fkey",
+    "label": "Add foreign key \"ApiIntegrationUser_apiIntegrationId_fkey\" on \"ApiIntegrationUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ApiIntegrationUser_apiIntegrationId_fkey",
+        "table": "ApiIntegrationUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ApiIntegrationUser_apiIntegrationId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ApiIntegrationUser_apiIntegrationId_fkey",
+          "public",
+          "\"public\".\"ApiIntegrationUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ApiIntegrationUser_apiIntegrationId_fkey\" on \"ApiIntegrationUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ApiIntegrationUser_apiIntegrationId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ApiIntegrationUser\"\nADD CONSTRAINT \"ApiIntegrationUser_apiIntegrationId_fkey\"\nFOREIGN KEY (\"apiIntegrationId\")\nREFERENCES \"public\".\"ApiIntegration\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ApiIntegrationUser_apiIntegrationId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ApiIntegrationUser_apiIntegrationId_fkey",
+          "public",
+          "\"public\".\"ApiIntegrationUser\"",
+          "f",
+          "[\"apiIntegrationId\"]",
+          "\"public\".\"ApiIntegration\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ApiIntegrationUser.ApiIntegrationUser_userId_fkey",
+    "label": "Add foreign key \"ApiIntegrationUser_userId_fkey\" on \"ApiIntegrationUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ApiIntegrationUser_userId_fkey",
+        "table": "ApiIntegrationUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ApiIntegrationUser_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ApiIntegrationUser_userId_fkey",
+          "public",
+          "\"public\".\"ApiIntegrationUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ApiIntegrationUser_userId_fkey\" on \"ApiIntegrationUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ApiIntegrationUser_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ApiIntegrationUser\"\nADD CONSTRAINT \"ApiIntegrationUser_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ApiIntegrationUser_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ApiIntegrationUser_userId_fkey",
+          "public",
+          "\"public\".\"ApiIntegrationUser\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ContaPagarStaging.ContaPagarStaging_loteId_fkey",
+    "label": "Add foreign key \"ContaPagarStaging_loteId_fkey\" on \"ContaPagarStaging\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ContaPagarStaging_loteId_fkey",
+        "table": "ContaPagarStaging"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ContaPagarStaging_loteId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ContaPagarStaging_loteId_fkey",
+          "public",
+          "\"public\".\"ContaPagarStaging\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ContaPagarStaging_loteId_fkey\" on \"ContaPagarStaging\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ContaPagarStaging_loteId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ContaPagarStaging\"\nADD CONSTRAINT \"ContaPagarStaging_loteId_fkey\"\nFOREIGN KEY (\"loteId\")\nREFERENCES \"public\".\"LoteExtracao\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ContaPagarStaging_loteId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ContaPagarStaging_loteId_fkey",
+          "public",
+          "\"public\".\"ContaPagarStaging\"",
+          "f",
+          "[\"loteId\"]",
+          "\"public\".\"LoteExtracao\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.VinculoAnexo.VinculoAnexo_loteId_fkey",
+    "label": "Add foreign key \"VinculoAnexo_loteId_fkey\" on \"VinculoAnexo\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "VinculoAnexo_loteId_fkey",
+        "table": "VinculoAnexo"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"VinculoAnexo_loteId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VinculoAnexo_loteId_fkey",
+          "public",
+          "\"public\".\"VinculoAnexo\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"VinculoAnexo_loteId_fkey\" on \"VinculoAnexo\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"VinculoAnexo_loteId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"VinculoAnexo\"\nADD CONSTRAINT \"VinculoAnexo_loteId_fkey\"\nFOREIGN KEY (\"loteId\")\nREFERENCES \"public\".\"VinculoAnexoLote\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"VinculoAnexo_loteId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "VinculoAnexo_loteId_fkey",
+          "public",
+          "\"public\".\"VinculoAnexo\"",
+          "f",
+          "[\"loteId\"]",
+          "\"public\".\"VinculoAnexoLote\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.VinculoAnexoLog.VinculoAnexoLog_loteId_fkey",
+    "label": "Add foreign key \"VinculoAnexoLog_loteId_fkey\" on \"VinculoAnexoLog\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "VinculoAnexoLog_loteId_fkey",
+        "table": "VinculoAnexoLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"VinculoAnexoLog_loteId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VinculoAnexoLog_loteId_fkey",
+          "public",
+          "\"public\".\"VinculoAnexoLog\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"VinculoAnexoLog_loteId_fkey\" on \"VinculoAnexoLog\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"VinculoAnexoLog_loteId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"VinculoAnexoLog\"\nADD CONSTRAINT \"VinculoAnexoLog_loteId_fkey\"\nFOREIGN KEY (\"loteId\")\nREFERENCES \"public\".\"VinculoAnexoLote\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"VinculoAnexoLog_loteId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "VinculoAnexoLog_loteId_fkey",
+          "public",
+          "\"public\".\"VinculoAnexoLog\"",
+          "f",
+          "[\"loteId\"]",
+          "\"public\".\"VinculoAnexoLote\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.VinculoAnexoLog.VinculoAnexoLog_vinculoAnexoId_fkey",
+    "label": "Add foreign key \"VinculoAnexoLog_vinculoAnexoId_fkey\" on \"VinculoAnexoLog\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "VinculoAnexoLog_vinculoAnexoId_fkey",
+        "table": "VinculoAnexoLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"VinculoAnexoLog_vinculoAnexoId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VinculoAnexoLog_vinculoAnexoId_fkey",
+          "public",
+          "\"public\".\"VinculoAnexoLog\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"VinculoAnexoLog_vinculoAnexoId_fkey\" on \"VinculoAnexoLog\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"VinculoAnexoLog_vinculoAnexoId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"VinculoAnexoLog\"\nADD CONSTRAINT \"VinculoAnexoLog_vinculoAnexoId_fkey\"\nFOREIGN KEY (\"vinculoAnexoId\")\nREFERENCES \"public\".\"VinculoAnexo\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"VinculoAnexoLog_vinculoAnexoId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "VinculoAnexoLog_vinculoAnexoId_fkey",
+          "public",
+          "\"public\".\"VinculoAnexoLog\"",
+          "f",
+          "[\"vinculoAnexoId\"]",
+          "\"public\".\"VinculoAnexo\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  }
+]

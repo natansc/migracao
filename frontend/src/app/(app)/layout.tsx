@@ -103,6 +103,7 @@ const sections: { title: string; items: NavItem[] }[] = [
     title: "Módulos de Negócio",
     items: [
       { label: "Contas a Pagar", href: "/contas-pagar", icon: PayIcon, color: "text-[#E53E3E]", activeColor: "text-[#E53E3E]" },
+      { label: "Vínculo de Anexos", href: "/vinculo-anexo", icon: DownloadIcon, color: "text-[#D97706]", activeColor: "text-[#D97706]" },
       { label: "Contas a Receber", href: "/modulos/receber", icon: ReceiveIcon, color: "text-[#02D95F]", activeColor: "text-[#02D95F]" },
       { label: "Carteira & Contratos", href: "/modulos/carteira", icon: WalletIcon, color: "text-[#C261FA]", activeColor: "text-[#C261FA]" },
     ],
@@ -110,6 +111,7 @@ const sections: { title: string; items: NavItem[] }[] = [
   {
     title: "Administrativo",
     items: [
+      { label: "Consultas Salvas", href: "/consultas-salvas", icon: MapIcon, color: "text-[#5C5E61]", activeColor: "text-[#1A6EE8]" },
       { label: "Integrações / APIs", href: "/apis", icon: ApiIcon, color: "text-[#1A3EB5]", activeColor: "text-[#1A3EB5]" },
       { label: "Mapeamento De-Para", href: "/admin/depara", icon: MapIcon, color: "text-[#5C5E61]", activeColor: "text-[#1A6EE8]", roles: ["ADMIN"] },
       { label: "Usuários", href: "/usuarios", icon: UserIcon, color: "text-[#5C5E61]", activeColor: "text-[#1A6EE8]", roles: ["ADMIN"] },
