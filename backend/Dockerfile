@@ -20,7 +20,7 @@ RUN npm ci --omit=dev --legacy-peer-deps
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/prisma7.config.ts ./
+#COPY --from=builder /app/prisma7.config.ts ./
 # Copia o client gerado
 COPY --from=builder /app/src/generated ./src/generated
 
