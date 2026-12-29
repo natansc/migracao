@@ -11,6 +11,7 @@ type ApiItem = {
   description: string;
   host: string;
   username: string;
+  tipoErp: string | null;
   createdAt: string;
   updatedAt: string;
   lastModifiedBy: string;
@@ -23,6 +24,7 @@ type FormState = {
   username: string;
   password: string;
   token: string;
+  tipoErp: string;
 };
 
 const emptyForm: FormState = {
@@ -32,6 +34,7 @@ const emptyForm: FormState = {
   username: "",
   password: "",
   token: "",
+  tipoErp: "",
 };
 
 const inputClass =
@@ -120,6 +123,7 @@ function useApis() {
       username: item.username,
       password: "",
       token: "",
+      tipoErp: item.tipoErp ?? "",
     });
     setFormError(null);
     setModalOpen(true);
@@ -283,6 +287,8 @@ export default function ApisPage() {
               <tr className="border-b border-[#E2E4E7] bg-[#F9FAFB]">
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Nome</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Host</th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Tipo ERP</th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Tipo ERP</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Usuário</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Última alteração</th>
                 <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Ações</th>
@@ -296,6 +302,11 @@ export default function ApisPage() {
                     <p className="text-xs text-[#6B7280] mt-0.5">{item.description}</p>
                   </td>
                   <td className="px-5 py-4 text-xs font-mono text-[#6B7280]">{item.host}</td>
+                  <td className="px-5 py-4">
+                    {item.tipoErp ? (
+                      <span className="rounded bg-[#F0F4F8] px-2 py-1 text-xs font-semibold text-[#6B7280]">{item.tipoErp}</span>
+                    ) : <span className="text-sm text-[#9A9B9E]">—</span>}
+                  </td>
                   <td className="px-5 py-4 text-sm text-[#6B7280]">{item.username || "-"}</td>
                   <td className="px-5 py-4 text-sm text-[#6B7280]">
                     <p className="font-medium text-[#191A1C]">{item.lastModifiedBy || "-"}</p>
@@ -347,6 +358,32 @@ export default function ApisPage() {
                   </div>
                 );
               })}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Tipo ERP</label>
+                  <select
+                    value={form.tipoErp}
+                    onChange={(e) => handleFieldChange("tipoErp", e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Selecione (opcional)</option>
+                    <option value="UAU">UAU</option>
+                    <option value="SIENGE">SIENGE</option>
+                    <option value="OUTRO">OUTRO</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Tipo ERP</label>
+                  <select
+                    value={form.tipoErp}
+                    onChange={(e) => handleFieldChange("tipoErp", e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Selecione (opcional)</option>
+                    <option value="UAU">UAU</option>
+                    <option value="SIENGE">SIENGE</option>
+                    <option value="OUTRO">OUTRO</option>
+                  </select>
+                </div>
                 {formError && (
                   <div className="rounded-lg border border-[#E53E3E]/30 bg-[#E53E3E]/10 px-3.5 py-2.5 text-sm text-[#E53E3E] whitespace-pre-line">
                     {formError}
